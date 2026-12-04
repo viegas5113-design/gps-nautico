@@ -1,7 +1,7 @@
 {
   "versao": 1,
-  "atualizado_em": "2026-11-28T08:44:23.844Z",
-  "total": 4,
+  "atualizado_em": "2026-12-04T15:24:27.851Z",
+  "total": 8,
   "pontos": [
     {
       "id": "mob_1795365120994",
@@ -15,7 +15,7 @@
       "nota": "",
       "manual": true,
       "origem": "Manual",
-      "criadoEmTs": 1795855463844,
+      "criadoEmTs": 1796397867850,
       "criado_em": "2026-11-22 16:32:01"
     },
     {
@@ -30,8 +30,68 @@
       "nota": "",
       "manual": true,
       "origem": "Manual",
-      "criadoEmTs": 1795855463844,
+      "criadoEmTs": 1796397867850,
       "criado_em": "2026-11-28 08:43:36"
+    },
+    {
+      "id": "wpt_1795863669458_3628",
+      "nome": "WPT_3633",
+      "tipo": "rocha",
+      "simbolo": "🪨",
+      "cor": "#57534e",
+      "lat": 37.078833,
+      "lon": -8.696717,
+      "ele": null,
+      "nota": "",
+      "manual": true,
+      "origem": "Manual",
+      "criadoEmTs": 1796397867850,
+      "criado_em": "2026-11-28 11:07:54"
+    },
+    {
+      "id": "wpt_1795863669455_3426",
+      "nome": "WPT_3431",
+      "tipo": "rocha",
+      "simbolo": "🪨",
+      "cor": "#57534e",
+      "lat": 37.078967,
+      "lon": -8.696833,
+      "ele": null,
+      "nota": "",
+      "manual": true,
+      "origem": "Manual",
+      "criadoEmTs": 1796397867850,
+      "criado_em": "2026-11-28 11:08:14"
+    },
+    {
+      "id": "wpt_1795863521447_3425",
+      "nome": "WPT_3430",
+      "tipo": "rocha",
+      "simbolo": "🪨",
+      "cor": "",
+      "lat": 37.079217,
+      "lon": -8.691817,
+      "ele": null,
+      "nota": "",
+      "manual": true,
+      "origem": "Manual",
+      "criadoEmTs": 1795873518067,
+      "criado_em": "2026-11-28 11:04:38"
+    },
+    {
+      "id": "wpt_1795863521447_3629",
+      "nome": "WPT_3634",
+      "tipo": "rocha",
+      "simbolo": "🪨",
+      "cor": "",
+      "lat": 37.07905,
+      "lon": -8.692133,
+      "ele": null,
+      "nota": "",
+      "manual": true,
+      "origem": "Manual",
+      "criadoEmTs": 1795873518067,
+      "criado_em": "2026-11-28 11:04:46"
     },
     {
       "id": "ev-1795461053616-959",
