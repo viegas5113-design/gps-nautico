@@ -77,24 +77,30 @@
     // 1. OpenStreetMap
     const terrestre = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
+      zIndex: 1,
       attribution: 'OSM'
     });
 
     // 2. OpenSeaMap (Marcas náuticas, faróis e boias)
     const nautica = L.tileLayer('https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png', {
-      maxZoom: 18,
+      maxNativeZoom: 18,
+      maxZoom: 19,
+      zIndex: 15,
       opacity: 0.95
     });
 
     // 3. Satélite de Alta Resolução (Esri World Imagery)
     const satelite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      maxNativeZoom: 18,
       maxZoom: 19,
+      zIndex: 1,
       attribution: 'Esri Satellite'
     });
 
     // 4. CartoDB Dark Matter (Excelente para cartas noturnas)
     const escuro = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
       maxZoom: 19,
+      zIndex: 1,
       subdomains: 'abcd'
     });
 
@@ -102,6 +108,7 @@
     const oceano = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}', {
       maxNativeZoom: 13,
       maxZoom: 19,
+      zIndex: 1,
       attribution: 'ESRI Ocean'
     });
     let opBatRaw = null;
@@ -128,9 +135,75 @@
       attribution: 'EMODnet Contours'
     });
 
-    // Adicionar bases padrão
+    // 8. Linhas Batimétricas Nacionais 100% Offline (5m a 200m — Continente, Madeira, Açores)
+    const coresIsobatasPt = {
+      5: '#bae6fd',
+      10: '#7dd3fc',
+      15: '#38bdf8',
+      20: '#0ea5e9',
+      30: '#0284c7',
+      40: '#0369a1',
+      50: '#1d4ed8',
+      75: '#1e40af',
+      100: '#1e3a8a',
+      150: '#172554',
+      200: '#0f172a'
+    };
+    const grupoIsobatasPt = L.layerGroup();
+    const geojsonIsobatasPt = L.geoJSON(null, {
+      style: (feature) => {
+        const d = Number(feature.properties && feature.properties.prof_m) || 20;
+        const destaque = (d === 20 || d === 50 || d === 100 || d === 200);
+        return {
+          color: coresIsobatasPt[d] || '#0284c7',
+          weight: destaque ? 2.2 : 1.5,
+          opacity: 0.9
+        };
+      },
+      onEachFeature: (feature, layer) => {
+        const d = Number(feature.properties && feature.properties.prof_m) || 0;
+        const rotulo = (feature.properties && feature.properties.rotulo) || `${d}m`;
+        const regiao = (feature.properties && feature.properties.regiao) || 'Portugal';
+        const bracas = (d / 1.8288).toFixed(1);
+
+        layer.bindTooltip(`⚓ ${rotulo} (${bracas} braças)`, {
+          sticky: true,
+          direction: 'top',
+          opacity: 0.95,
+          className: 'tooltip-batimetria'
+        });
+
+        layer.bindPopup(`
+          <div style="font-family:sans-serif;font-size:13px;line-height:1.4;color:#0f172a;min-width:155px;">
+            <b style="color:#0284c7;font-size:14px;">⚓ Isóbata ${rotulo}</b><br>
+            Profundidade: <b style="font-size:15px;color:#0369a1;">${d} m</b> <span style="color:#64748b;">(${bracas} braças)</span><br>
+            <span style="font-size:11px;color:#64748b;">${regiao} • Batimetria Offline</span>
+          </div>
+        `);
+
+        layer.on('click', () => {
+          atualizarBatimetriaHud(Math.round(Number(bracas)), d.toFixed(1));
+          mostrarNotificacao(`⚓ Profundidade: ${d} m (${bracas} braças)`, 2500);
+        });
+      }
+    });
+    grupoIsobatasPt.addLayer(geojsonIsobatasPt);
+
+    // Adicionar bases e camadas marítimas padrão (batimetria e isóbatas ativas por defeito)
     terrestre.addTo(estado.mapa);
     nautica.addTo(estado.mapa);
+    batimetria.addTo(estado.mapa);
+    isobatas.addTo(estado.mapa);
+    grupoIsobatasPt.addTo(estado.mapa);
+
+    fetch('static/dados/batimetricas_portugal.geojson')
+      .then(r => r.ok ? r.json() : null)
+      .then(dados => {
+        if (dados) {
+          geojsonIsobatasPt.addData(dados);
+        }
+      })
+      .catch(e => console.warn('Batimétricas Portugal offline não carregadas:', e));
 
     // 5. Curvas Batimétricas Algarvias (2 a 51 braças do Vigilante)
     window.dadosBatimetria = [];
@@ -246,11 +319,15 @@
     L.control.layers(
       {
         '🗺️ Carta Terrestre (OSM)': terrestre,
+        '🌊 Carta Oceânica (ESRI Ocean)': oceano,
         '🛰️ Imagem de Satélite HD': satelite,
         '🌌 Carta Náutica Noturna': escuro
       },
       {
         '⚓ Balizagem & Marcas (OpenSeaMap)': nautica,
+        '📏 Isóbatas Portugal Offline (5m–200m)': grupoIsobatasPt,
+        '🌊 Relevo Batimétrico EMODnet (12+ MN)': batimetria,
+        '📐 Linhas de Profundidade (Isóbatas WMS)': isobatas,
         '🌊 Curvas de Batimetria (2 a 51 braças)': curvasLocais
       },
       { position: 'topright', collapsed: true }
@@ -265,8 +342,8 @@
       nautica,
       batimetria,
       isobatas,
-      isobatasLocais: curvasLocais,
-      geojsonIsobatasLocais: curvasLocais,
+      isobatasLocais: grupoIsobatasPt,
+      geojsonIsobatasLocais: geojsonIsobatasPt,
       baseAtiva: 'terrestre'
     };
 

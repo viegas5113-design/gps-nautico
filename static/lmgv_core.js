@@ -1114,9 +1114,9 @@
     const chkSea = document.getElementById('chkLmgvOpenSeaMap');
     if (chkSea) chkSea.checked = true;
     const chkBat = document.getElementById('chkLmgvBatimetria');
-    if (chkBat) chkBat.checked = false;
+    if (chkBat) chkBat.checked = true;
     const chkIso = document.getElementById('chkLmgvIsobatas');
-    if (chkIso) chkIso.checked = false;
+    if (chkIso) chkIso.checked = true;
 
     restaurarCartasImportadasAoIniciar();
   });

@@ -1,16 +1,16 @@
 // Service Worker Offline-First para o GPS Náutico Independente
 // Funciona 100% no telemóvel mesmo com o computador desligado e sem internet no mar.
 
-const CACHE_NAME = 'gps-nautico-offline-v33';
+const CACHE_NAME = 'gps-nautico-offline-v35';
 const TILE_CACHE_NAME = 'gps-nautico-tiles-v1';
 
 const RECURSOS_ESSENCIAIS = [
   './',
   './index.html',
   './manifest.json',
-  './static/gps.css?v=33',
-  './static/lmgv_core.js?v=33',
-  './static/gps.js?v=33',
+  './static/gps.css?v=35',
+  './static/lmgv_core.js?v=35',
+  './static/gps.js?v=35',
   './static/avatar.jpg',
   './static/vendor/leaflet.css',
   './static/vendor/leaflet.js',
@@ -19,6 +19,7 @@ const RECURSOS_ESSENCIAIS = [
   './static/vendor/leaflet.markercluster.js',
   './static/vendor/togeojson.umd.js',
   './static/curvas_submarinas_5m.geojson',
+  './static/dados/batimetricas_portugal.geojson',
   './static/pesqueiros/lista.json',
   './static/pesqueiros/54_Bolinhas_completo_Esferas.gpx',
   './static/pesqueiros/viegas%20novogps.gpx',

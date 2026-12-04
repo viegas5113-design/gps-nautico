@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="static/vendor/MarkerCluster.Default.css">
   
   <!-- Estilos Customizados do GPS Móvel -->
-  <link rel="stylesheet" href="static/gps.css?v=33">
+  <link rel="stylesheet" href="static/gps.css?v=35">
 </head>
 <body>
   <div id="app-container">
@@ -822,14 +822,14 @@
             </label>
             <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
               <input type="checkbox" id="chkLmgvIsobatasLocais" checked onchange="window.LmgvCore.alternarCamadaOverlay('isobatasLocais', this.checked)">
-              <span>📏 Curvas Batimétricas Locais (2–51 braças)</span>
+              <span>📏 Isóbatas Portugal 100% Offline (5m–200m)</span>
             </label>
             <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
-              <input type="checkbox" id="chkLmgvBatimetria" onchange="window.LmgvCore.alternarCamadaOverlay('batimetria', this.checked)">
+              <input type="checkbox" id="chkLmgvBatimetria" checked onchange="window.LmgvCore.alternarCamadaOverlay('batimetria', this.checked)">
               <span>🌊 Relevo Batimétrico EMODnet (até 12+ Milhas)</span>
             </label>
             <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
-              <input type="checkbox" id="chkLmgvIsobatas" onchange="window.LmgvCore.alternarCamadaOverlay('isobatas', this.checked)">
+              <input type="checkbox" id="chkLmgvIsobatas" checked onchange="window.LmgvCore.alternarCamadaOverlay('isobatas', this.checked)">
               <span>📐 Linhas de Profundidade (Isóbatas WMS)</span>
             </label>
             <div style="display:flex;align-items:center;gap:8px;padding-left:24px;">
@@ -894,10 +894,10 @@
   <script src="static/vendor/leaflet.js"></script>
   <script src="static/vendor/leaflet.markercluster.js"></script>
   <script src="static/vendor/togeojson.umd.js"></script>
-  <script src="static/lmgv_core.js?v=33"></script>
-  <script src="static/gps.js?v=33"></script>
+  <script src="static/lmgv_core.js?v=35"></script>
+  <script src="static/gps.js?v=35"></script>
   <script src="static/gps_nmea_usb.js"></script>
-  <script src="static/pasta_eventos.js?v=33"></script>
+  <script src="static/pasta_eventos.js?v=35"></script>
   <script src="static/aorus.js"></script>
   <script src="static/meteorologia.js"></script>
   <script src="static/diario_pesca.js"></script>
