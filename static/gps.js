@@ -135,6 +135,25 @@
       attribution: 'EMODnet Contours'
     });
 
+    function configurarTooltipBatimetriaComAtraso(camada, conteudo, opcoes, aoPairar) {
+      camada.bindTooltip(conteudo, Object.assign({}, opcoes, { sticky: false }));
+      let hoverTimer = null;
+      camada.on('mouseover', (e) => {
+        const ponto = e && e.latlng ? e.latlng : null;
+        camada.closeTooltip();
+        clearTimeout(hoverTimer);
+        hoverTimer = setTimeout(() => {
+          if (typeof aoPairar === 'function') aoPairar();
+          camada.openTooltip(ponto);
+        }, 400);
+      });
+      camada.on('mouseout', () => {
+        clearTimeout(hoverTimer);
+        hoverTimer = null;
+        camada.closeTooltip();
+      });
+    }
+
     // 8. Linhas Batimétricas Nacionais 100% Offline (5m a 200m — Continente, Madeira, Açores)
     const coresIsobatasPt = {
       5: '#bae6fd',
@@ -166,12 +185,15 @@
         const regiao = (feature.properties && feature.properties.regiao) || 'Portugal';
         const bracas = (d / 1.8288).toFixed(1);
 
-        layer.bindTooltip(`⚓ ${rotulo} (${bracas} braças)`, {
-          sticky: true,
-          direction: 'top',
-          opacity: 0.95,
-          className: 'tooltip-batimetria'
-        });
+        configurarTooltipBatimetriaComAtraso(
+          layer,
+          `⚓ ${rotulo} (${bracas} braças)`,
+          {
+            direction: 'top',
+            opacity: 0.95,
+            className: 'tooltip-batimetria'
+          }
+        );
 
         layer.bindPopup(`
           <div style="font-family:sans-serif;font-size:13px;line-height:1.4;color:#0f172a;min-width:155px;">
@@ -223,9 +245,9 @@
         const bracas = feature.properties.bracas || Math.round(Math.abs(feature.properties.profundidade) / 1.8288);
         const metros = (feature.properties.prof_m ? Math.abs(feature.properties.prof_m) : Math.abs(feature.properties.profundidade)).toFixed(1);
 
-        // Touch buffer de 34px para toque fácil e imediato em ecrãs táteis
+        // Área de deteção justa à linha para não disparar longe dela
         const bufferLayer = L.polyline(layer.getLatLngs(), {
-          weight: 34,
+          weight: 10,
           color: "#000000",
           opacity: 0.0001,
           lineCap: "round",
@@ -241,13 +263,17 @@
           </div>
         `;
 
-        bufferLayer.bindTooltip(tooltipHtml, {
-          sticky: true,
-          direction: "top",
-          offset: [0, -12],
-          opacity: 1,
-          className: "tooltip-batimetria"
-        });
+        configurarTooltipBatimetriaComAtraso(
+          bufferLayer,
+          tooltipHtml,
+          {
+            direction: "top",
+            offset: [0, -12],
+            opacity: 1,
+            className: "tooltip-batimetria"
+          },
+          () => atualizarBatimetriaHud(bracas, metros)
+        );
 
         bufferLayer.bindPopup(`
           <div style="font-family:sans-serif;font-size:13px;line-height:1.4;color:#0f172a;min-width:160px;">
@@ -275,9 +301,6 @@
         }
 
         bufferLayer.on('click', selecionarCurva);
-        bufferLayer.on('mouseover', function() {
-          atualizarBatimetriaHud(bracas, metros);
-        });
 
         curvasLocais.addLayer(bufferLayer);
       }
