@@ -98,6 +98,36 @@
       subdomains: 'abcd'
     });
 
+    // 4b. Camadas adicionais para o painel Camadas & Offline (LmgvCore)
+    const oceano = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}', {
+      maxNativeZoom: 13,
+      maxZoom: 19,
+      attribution: 'ESRI Ocean'
+    });
+    let opBatRaw = null;
+    try { opBatRaw = localStorage.getItem('gps_lmgv_batimetria_opacidade_v1'); } catch (_) {}
+    const opacidadeBat = opBatRaw !== null && opBatRaw !== '' && Number.isFinite(Number(opBatRaw))
+      ? Math.max(0, Math.min(1, Number(opBatRaw) / 100))
+      : 0.7;
+    const batimetria = L.tileLayer('https://tiles.emodnet-bathymetry.eu/2020/baselayer/web_mercator/{z}/{x}/{y}.png', {
+      maxNativeZoom: 12,
+      maxZoom: 19,
+      zIndex: 10,
+      opacity: opacidadeBat,
+      attribution: 'EMODnet Bathymetry'
+    });
+    const isobatas = L.tileLayer.wms('https://ows.emodnet-bathymetry.eu/wms', {
+      layers: 'emodnet:contours',
+      format: 'image/png',
+      transparent: true,
+      version: '1.3.0',
+      maxNativeZoom: 12,
+      maxZoom: 19,
+      zIndex: 11,
+      opacity: opacidadeBat > 0 ? Math.min(1, opacidadeBat + 0.2) : 0,
+      attribution: 'EMODnet Contours'
+    });
+
     // Adicionar bases padrão
     terrestre.addTo(estado.mapa);
     nautica.addTo(estado.mapa);
@@ -226,8 +256,23 @@
       { position: 'topright', collapsed: true }
     ).addTo(estado.mapa);
 
+    // Expor referências para o Seletor de Camadas & Download Offline (LmgvCore)
+    window.__lmgvCamadas = {
+      terrestre,
+      oceano,
+      satelite,
+      escuro,
+      nautica,
+      batimetria,
+      isobatas,
+      isobatasLocais: curvasLocais,
+      geojsonIsobatasLocais: curvasLocais,
+      baseAtiva: 'terrestre'
+    };
+
     // Marcador da Embarcação / Posição do Telemóvel
     criarMarcadorBarco(COORD_PADRAO);
+    restaurarRastoLocal();
 
     // Se o utilizador arrastar o mapa manualmente, desativar temporariamente o "Modo Seguir"
     estado.mapa.on('dragstart', () => {
@@ -531,6 +576,9 @@
     if (estado.gravandoTrilho) {
       adicionarPontoAoTrilho(lat, lon, velocidadeNos);
     }
+
+    // Atualizar aviso de Barco à Deriva se ativo
+    atualizarDerivaBarco(lat, lon);
 
     // Se houver navegação ativa para waypoint, recalcular dados
     if (estado.waypointAtivo) {
@@ -836,8 +884,79 @@
     return '';
   }
 
-  function renderizarWaypointsGpx(listaWpts) {
-    const iconeWaypoint = L.divIcon({
+  function criarIconeMarcaNautica(sym, cor, nome) {
+    const simbolo = String(sym || '').trim();
+    const symLow = simbolo.toLowerCase();
+    const corFinal = cor || '';
+    const bordaContraste = (corFinal.toLowerCase() === '#f8fafc' || corFinal.toLowerCase() === '#ffffff') ? '#0f172a' : '#ffffff';
+
+    if (symLow.includes('esfera')) {
+      return L.divIcon({
+        className: 'marcador-esfera',
+        html: `<div style="background:radial-gradient(circle at 30% 30%, #f1f5f9, #64748b, #1e293b);border:1.5px solid #ffffff;border-radius:50%;width:16px;height:16px;box-shadow:0 2px 5px rgba(0,0,0,0.6);" title="${escaparHtml(nome || '')}"></div>`,
+        iconSize: [16, 16],
+        iconAnchor: [8, 8]
+      });
+    }
+    if (simbolo === '🆘') {
+      return L.divIcon({
+        className: 'marcador-gpx-custom',
+        html: `<div class="marcador-mob-destaque" title="${escaparHtml(nome || 'MOB')}">🆘</div>`,
+        iconSize: [34, 34],
+        iconAnchor: [17, 17]
+      });
+    }
+    if (simbolo === '🔺') {
+      const fill = corFinal || '#ef4444';
+      return L.divIcon({
+        className: 'marcador-gpx-custom',
+        html: `<div style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 2px 5px rgba(0,0,0,0.65));"><svg viewBox="0 0 24 24" width="24" height="24"><polygon points="12,3 22,20 2,20" fill="${escaparHtml(fill)}" stroke="${bordaContraste}" stroke-width="2" stroke-linejoin="round"/></svg></div>`,
+        iconSize: [28, 28],
+        iconAnchor: [14, 14]
+      });
+    }
+    if (simbolo === '🟦') {
+      const fill = corFinal || '#2563eb';
+      return L.divIcon({
+        className: 'marcador-gpx-custom',
+        html: `<div style="width:20px;height:20px;background:${escaparHtml(fill)};border:2px solid ${bordaContraste};border-radius:3px;box-shadow:0 2px 6px rgba(0,0,0,0.6);"></div>`,
+        iconSize: [20, 20],
+        iconAnchor: [10, 10]
+      });
+    }
+    if (simbolo === '⚪') {
+      const fill = corFinal || '#f8fafc';
+      return L.divIcon({
+        className: 'marcador-gpx-custom',
+        html: `<div style="width:20px;height:20px;border-radius:50%;background:${escaparHtml(fill)};border:2px solid ${bordaContraste};box-shadow:0 2px 6px rgba(0,0,0,0.6);"></div>`,
+        iconSize: [20, 20],
+        iconAnchor: [10, 10]
+      });
+    }
+    if (simbolo === '🟢' && (!corFinal || corFinal.toLowerCase() === '#22c55e')) {
+      return L.divIcon({
+        className: 'marcador-gpx-custom',
+        html: `<div style="width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 32% 32%, #86efac, #22c55e 55%, #15803d);border:2px solid #ffffff;box-shadow:0 2px 6px rgba(0,0,0,0.6);"></div>`,
+        iconSize: [20, 20],
+        iconAnchor: [10, 10]
+      });
+    }
+    if (corFinal || (simbolo && simbolo !== 'Waypoint' && Array.from(simbolo).length <= 3)) {
+      const bgCor = corFinal || '#0284c7';
+      const simTxt = (simbolo && simbolo !== 'Waypoint' && Array.from(simbolo).length <= 3) ? simbolo : '⚓';
+      const txtCor = (bgCor.toLowerCase() === '#f8fafc' || bgCor.toLowerCase() === '#ffffff') ? '#0f172a' : '#ffffff';
+      return L.divIcon({
+        className: 'marcador-gpx-custom',
+        html: `
+          <div style="background:${escaparHtml(bgCor)};color:${txtCor};border:2px solid ${bordaContraste};border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,0.5);font-size:12px;font-weight:bold;">
+            ${escaparHtml(simTxt)}
+          </div>
+        `,
+        iconSize: [24, 24],
+        iconAnchor: [12, 12]
+      });
+    }
+    return L.divIcon({
       className: 'marcador-gpx-custom',
       html: `
         <div style="background:#0284c7;color:#ffffff;border:2px solid #ffffff;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,0.5);font-size:11px;font-weight:bold;">
@@ -847,31 +966,12 @@
       iconSize: [22, 22],
       iconAnchor: [11, 11]
     });
+  }
+  window.criarIconeMarcaNautica = criarIconeMarcaNautica;
 
+  function renderizarWaypointsGpx(listaWpts) {
     listaWpts.forEach(wpt => {
-      let icone = iconeWaypoint;
-      const symLow = (wpt.sym || '').toLowerCase();
-      if (symLow.includes('esfera')) {
-        icone = L.divIcon({
-          className: 'marcador-esfera',
-          html: `<div style="background:radial-gradient(circle at 30% 30%, #f1f5f9, #64748b, #1e293b);border:1.5px solid #ffffff;border-radius:50%;width:16px;height:16px;box-shadow:0 2px 5px rgba(0,0,0,0.6);" title="${escaparHtml(wpt.nome)}"></div>`,
-          iconSize: [16, 16],
-          iconAnchor: [8, 8]
-        });
-      } else if (wpt.cor || (wpt.sym && wpt.sym !== 'Waypoint' && Array.from(wpt.sym).length <= 3)) {
-        const bgCor = wpt.cor || '#0284c7';
-        const simTxt = (wpt.sym && wpt.sym !== 'Waypoint' && Array.from(wpt.sym).length <= 3) ? wpt.sym : '⚓';
-        icone = L.divIcon({
-          className: 'marcador-gpx-custom',
-          html: `
-            <div style="background:${escaparHtml(bgCor)};color:#ffffff;border:2px solid #ffffff;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,0.5);font-size:12px;font-weight:bold;">
-              ${escaparHtml(simTxt)}
-            </div>
-          `,
-          iconSize: [24, 24],
-          iconAnchor: [12, 12]
-        });
-      }
+      const icone = criarIconeMarcaNautica(wpt.sym || wpt.simbolo, wpt.cor, wpt.nome);
       const marcador = L.marker([wpt.lat, wpt.lon], { icon: icone });
 
       marcador.on('click', () => {
@@ -1008,60 +1108,442 @@
   }
 
   // ==========================================
-  // GRAVAÇÃO DE TRAJETO / RASTO DE NAVEGAÇÃO
+  // GRAVAÇÃO DE TRAJETO / 3 RASTOS INDEPENDENTES (gps_lmgv_rastos_v2)
   // ==========================================
-  function alternarGravacaoTrilho() {
-    const btn = document.getElementById('btnGravarTrilho');
-    estado.gravandoTrilho = !estado.gravandoTrilho;
+  const KEY_RASTO_LOCAL = 'gps_lmgv_rasto';
+  const KEY_RASTOS_V2 = 'gps_lmgv_rastos_v2';
+  const RASTO_CORES_PALETA = ['#ef4444', '#22c55e', '#38bdf8', '#eab308', '#f97316', '#a855f7', '#f8fafc', '#0f172a'];
+  const RASTO_ESPESSURAS = [
+    { px: 2, label: 'Fina' },
+    { px: 4, label: 'Média' },
+    { px: 7, label: 'Grossa' }
+  ];
 
-    if (estado.gravandoTrilho) {
+  const rastosEstado = {
+    1: { id: 1, nome: 'Rasto 1', gravando: false, visivel: true, cor: '#ef4444', espessura: 4, pontos: [], distanciaM: 0, camada: null },
+    2: { id: 2, nome: 'Rasto 2', gravando: false, visivel: true, cor: '#38bdf8', espessura: 4, pontos: [], distanciaM: 0, camada: null },
+    3: { id: 3, nome: 'Rasto 3', gravando: false, visivel: true, cor: '#22c55e', espessura: 4, pontos: [], distanciaM: 0, camada: null }
+  };
+  let rastoSlotAtivo = 1;
+
+  function garantirCamadaRastoSlot(slotId) {
+    const r = rastosEstado[slotId];
+    if (!r || !estado.mapa) return null;
+    if (!r.camada) {
+      r.camada = L.polyline(
+        r.pontos.map(p => [p.lat, p.lon]),
+        { color: r.cor, weight: r.espessura, opacity: 0.9, lineCap: 'round' }
+      );
+      if (r.visivel) r.camada.addTo(estado.mapa);
+    }
+    if (slotId === 1) {
+      estado.camadaRastoNavegacao = r.camada;
+    }
+    return r.camada;
+  }
+
+  function guardarRastoLocal() {
+    try {
+      const payload = { slotAtivo: rastoSlotAtivo, slots: {} };
+      [1, 2, 3].forEach((id) => {
+        const r = rastosEstado[id];
+        payload.slots[id] = {
+          gravando: !!r.gravando,
+          visivel: r.visivel !== false,
+          cor: r.cor,
+          espessura: Number(r.espessura) || 4,
+          distanciaM: Number(r.distanciaM) || 0,
+          pontos: (r.pontos || []).slice(-3000).map(pt => [Number(pt.lat), Number(pt.lon), pt.time || null, pt.sog || 0])
+        };
+      });
+      localStorage.setItem(KEY_RASTOS_V2, JSON.stringify(payload));
+    } catch (_) {}
+  }
+
+  function atualizarBotoesRasto() {
+    const algumGravando = [1, 2, 3].some(id => rastosEstado[id].gravando);
+    estado.gravandoTrilho = algumGravando;
+    const btnDock = document.getElementById('btnGravarTrilho');
+    const btnTopo = document.getElementById('btnRastoTopo');
+    if (btnDock) {
+      btnDock.classList.toggle('gravando', algumGravando);
+      const ic = btnDock.querySelector('.dock-icon');
+      const lbl = btnDock.querySelector('span:last-child');
+      if (ic) ic.textContent = algumGravando ? '⏹️' : '〰️';
+      if (lbl) lbl.textContent = algumGravando ? 'Rasto ON' : 'Gravar Rasto';
+    }
+    if (btnTopo) {
+      btnTopo.style.background = algumGravando ? '#0369a1' : '#0f172a';
+      btnTopo.style.borderColor = algumGravando ? '#38bdf8' : '#334155';
+      btnTopo.style.color = algumGravando ? '#ffffff' : '#e2e8f0';
+      btnTopo.textContent = algumGravando ? '〰️ Rasto ON' : '〰️ Rasto';
+    }
+    renderizarPainelRastos();
+  }
+
+  function renderizarPainelRastos() {
+    const cont = document.getElementById('rastosMultiplosContainer');
+    if (!cont) return;
+    cont.innerHTML = [1, 2, 3].map((id) => {
+      const r = rastosEstado[id];
+      const qtd = r.pontos.length;
+      const botoesEsp = RASTO_ESPESSURAS.map(esp =>
+        `<button type="button" class="rasto-espessura-btn ${r.espessura === esp.px ? 'ativo' : ''}" onclick="window.definirEspessuraRastoSlot(${id}, ${esp.px})" title="${esp.label} (${esp.px}px)">${esp.label} (${esp.px}px)</button>`
+      ).join('');
+      const dotsCor = RASTO_CORES_PALETA.map(c =>
+        `<button type="button" class="paleta-cor-dot ${r.cor.toLowerCase() === c ? 'ativo' : ''}" onclick="window.definirCorRastoSlot(${id}, '${c}')" style="background:${c};width:16px;height:16px;" title="Cor ${c}"></button>`
+      ).join('');
+      return `
+        <div class="rasto-item-card">
+          <div class="rasto-item-topo">
+            <div class="rasto-item-nome">
+              <span style="display:inline-block;width:12px;height:${Math.min(7, r.espessura)}px;background:${r.cor};border-radius:2px;border:1px solid #475569;"></span>
+              <span>${r.nome}</span>
+              <span style="font-size:10px;color:#94a3b8;font-weight:600;">(${qtd} pts)</span>
+            </div>
+            <div class="rasto-item-acoes">
+              <button type="button" class="rasto-btn-mini ${r.gravando ? 'gravando' : ''}" onclick="window.alternarGravacaoRastoSlot(${id})">${r.gravando ? '⏹️ Parar' : '🔴 Gravar'}</button>
+              <button type="button" class="rasto-btn-mini ${r.visivel ? '' : 'oculto'}" onclick="window.alternarVisibilidadeRastoSlot(${id})">${r.visivel ? '👁️ Ver' : '🙈 Oculto'}</button>
+              <button type="button" class="rasto-btn-mini" onclick="window.limparRastoSlot(${id})">🧹</button>
+            </div>
+          </div>
+          <div class="rasto-item-estilo">
+            <div class="rasto-espessura-grupo">${botoesEsp}</div>
+            <div class="paleta-cores-inline">${dotsCor}</div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function restaurarRastoLocal() {
+    try {
+      const rawV2 = localStorage.getItem(KEY_RASTOS_V2);
+      if (rawV2) {
+        const dadosV2 = JSON.parse(rawV2);
+        if (dadosV2 && dadosV2.slots) {
+          rastoSlotAtivo = Number(dadosV2.slotAtivo) || 1;
+          [1, 2, 3].forEach((id) => {
+            const s = dadosV2.slots[id];
+            const r = rastosEstado[id];
+            if (!s || !r) return;
+            r.gravando = !!s.gravando;
+            r.visivel = s.visivel !== false;
+            if (s.cor) r.cor = s.cor;
+            if (s.espessura) r.espessura = Number(s.espessura) || 4;
+            r.distanciaM = Number(s.distanciaM) || 0;
+            r.pontos = Array.isArray(s.pontos) ? s.pontos.map(p => ({
+              lat: Number(p[0]),
+              lon: Number(p[1]),
+              time: p[2] || new Date().toISOString(),
+              sog: Number(p[3]) || 0
+            })).filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lon)) : [];
+            garantirCamadaRastoSlot(id);
+            if (r.camada) {
+              r.camada.setStyle({ color: r.cor, weight: r.espessura });
+              r.camada.setLatLngs(r.pontos.map(p => [p.lat, p.lon]));
+              if (r.visivel && estado.mapa && !estado.mapa.hasLayer(r.camada)) r.camada.addTo(estado.mapa);
+              if (!r.visivel && estado.mapa && estado.mapa.hasLayer(r.camada)) estado.mapa.removeLayer(r.camada);
+            }
+          });
+          estado.trilho = rastosEstado[1].pontos;
+          atualizarBotoesRasto();
+          return;
+        }
+      }
+      const raw = localStorage.getItem(KEY_RASTO_LOCAL);
+      if (raw) {
+        const dados = JSON.parse(raw);
+        if (dados && Array.isArray(dados.pontos) && dados.pontos.length > 0) {
+          rastosEstado[1].pontos = dados.pontos.map(p => ({
+            lat: Number(p[0]),
+            lon: Number(p[1]),
+            time: p[2] || new Date().toISOString(),
+            sog: Number(p[3]) || 0
+          })).filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lon));
+          estado.trilho = rastosEstado[1].pontos;
+        }
+        if (dados && dados.ativo) {
+          rastosEstado[1].gravando = true;
+        }
+      }
+      [1, 2, 3].forEach(id => garantirCamadaRastoSlot(id));
+      atualizarBotoesRasto();
+    } catch (_) {}
+  }
+
+  window.alternarGravacaoRastoSlot = function alternarGravacaoRastoSlot(slotId) {
+    const r = rastosEstado[slotId];
+    if (!r) return;
+    rastoSlotAtivo = slotId;
+    r.gravando = !r.gravando;
+    garantirCamadaRastoSlot(slotId);
+    if (r.gravando) {
+      if (!r.visivel && r.camada && estado.mapa) {
+        r.visivel = true;
+        r.camada.addTo(estado.mapa);
+      }
+      if (!estado.tempoInicioTrilho) estado.tempoInicioTrilho = new Date();
+      if (estado.posicao) {
+        adicionarPontoAoRastoSlot(slotId, estado.posicao.lat, estado.posicao.lon, estado.posicao.sog);
+      }
+      mostrarNotificacao(`〰️ ${r.nome} a gravar em tempo real.`, 2200);
+    } else {
+      mostrarNotificacao(`⏹️ ${r.nome} pausado.`, 2000);
+    }
+    atualizarBotoesRasto();
+    guardarRastoLocal();
+  };
+
+  window.alternarVisibilidadeRastoSlot = function alternarVisibilidadeRastoSlot(slotId) {
+    const r = rastosEstado[slotId];
+    if (!r) return;
+    r.visivel = !r.visivel;
+    garantirCamadaRastoSlot(slotId);
+    if (r.camada && estado.mapa) {
+      if (r.visivel) {
+        if (!estado.mapa.hasLayer(r.camada)) r.camada.addTo(estado.mapa);
+      } else {
+        if (estado.mapa.hasLayer(r.camada)) estado.mapa.removeLayer(r.camada);
+      }
+    }
+    renderizarPainelRastos();
+    guardarRastoLocal();
+  };
+
+  window.limparRastoSlot = function limparRastoSlot(slotId) {
+    const r = rastosEstado[slotId];
+    if (!r) return;
+    r.pontos = [];
+    r.distanciaM = 0;
+    if (slotId === 1) {
       estado.trilho = [];
       estado.distanciaTrilhoM = 0;
+    }
+    if (r.camada) r.camada.setLatLngs([]);
+    renderizarPainelRastos();
+    guardarRastoLocal();
+    mostrarNotificacao(`🧹 ${r.nome} limpo.`, 2000);
+  };
+
+  window.definirEspessuraRastoSlot = function definirEspessuraRastoSlot(slotId, px) {
+    const r = rastosEstado[slotId];
+    if (!r) return;
+    r.espessura = Number(px) || 4;
+    garantirCamadaRastoSlot(slotId);
+    if (r.camada) r.camada.setStyle({ weight: r.espessura });
+    renderizarPainelRastos();
+    guardarRastoLocal();
+  };
+
+  window.definirCorRastoSlot = function definirCorRastoSlot(slotId, cor) {
+    const r = rastosEstado[slotId];
+    if (!r) return;
+    r.cor = cor;
+    garantirCamadaRastoSlot(slotId);
+    if (r.camada) r.camada.setStyle({ color: r.cor });
+    renderizarPainelRastos();
+    guardarRastoLocal();
+  };
+
+  function alternarRastoContinuo() {
+    window.alternarGravacaoRastoSlot(rastoSlotAtivo || 1);
+  }
+  window.alternarRastoContinuo = alternarRastoContinuo;
+
+  function limparRastoLocal() {
+    window.limparRastoSlot(rastoSlotAtivo || 1);
+  }
+  window.limparRastoLocal = limparRastoLocal;
+
+  function alternarGravacaoTrilho() {
+    const slotId = rastoSlotAtivo || 1;
+    const r = rastosEstado[slotId];
+    if (!r) return;
+    const vaiGravar = !r.gravando;
+    r.gravando = vaiGravar;
+    garantirCamadaRastoSlot(slotId);
+
+    if (vaiGravar) {
+      if (!r.visivel && r.camada && estado.mapa) {
+        r.visivel = true;
+        r.camada.addTo(estado.mapa);
+      }
       estado.tempoInicioTrilho = new Date();
-      estado.camadaRastoNavegacao.setLatLngs([]);
-      
-      if (btn) {
-        btn.classList.add('gravando');
-        btn.querySelector('.dock-icon').textContent = '⏹️';
-        btn.querySelector('span:last-child').textContent = 'A Gravar...';
-      }
-
       if (estado.posicao) {
-        adicionarPontoAoTrilho(estado.posicao.lat, estado.posicao.lon, estado.posicao.sog);
+        adicionarPontoAoRastoSlot(slotId, estado.posicao.lat, estado.posicao.lon, estado.posicao.sog);
       }
-      mostrarNotificacao('🔴 Gravação de rasto iniciada!', 2500);
-
+      mostrarNotificacao(`〰️ Gravação do ${r.nome} iniciada!`, 2500);
     } else {
-      if (btn) {
-        btn.classList.remove('gravando');
-        btn.querySelector('.dock-icon').textContent = '🔴';
-        btn.querySelector('span:last-child').textContent = 'Gravar Rasto';
-      }
-
-      const distNm = (estado.distanciaTrilhoM / 1852.0).toFixed(2);
-      const totalPts = estado.trilho.length;
-
+      const distNm = (r.distanciaM / 1852.0).toFixed(2);
+      const totalPts = r.pontos.length;
       if (totalPts > 1) {
+        estado.trilho = r.pontos;
         perguntarExportarTrilhoGravado(distNm, totalPts);
       } else {
         mostrarNotificacao('Gravação terminada (poucos pontos registados).', 2500);
       }
     }
+    atualizarBotoesRasto();
+    guardarRastoLocal();
+  }
+
+  function adicionarPontoAoRastoSlot(slotId, lat, lon, sog) {
+    const r = rastosEstado[slotId];
+    if (!r) return;
+    const novoPonto = { lat, lon, time: new Date().toISOString(), sog };
+    if (r.pontos.length > 0) {
+      const ultimo = r.pontos[r.pontos.length - 1];
+      const d = calcularDistanciaMetros(ultimo.lat, ultimo.lon, lat, lon);
+      if (d < 3) return;
+      r.distanciaM += d;
+      if (slotId === 1) estado.distanciaTrilhoM = r.distanciaM;
+    }
+    r.pontos.push(novoPonto);
+    if (slotId === 1) estado.trilho = r.pontos;
+    garantirCamadaRastoSlot(slotId);
+    if (r.camada) {
+      r.camada.addLatLng([lat, lon]);
+    }
   }
 
   function adicionarPontoAoTrilho(lat, lon, sog) {
-    const novoPonto = { lat, lon, time: new Date().toISOString(), sog };
+    let alterou = false;
+    [1, 2, 3].forEach((id) => {
+      if (rastosEstado[id].gravando) {
+        adicionarPontoAoRastoSlot(id, lat, lon, sog);
+        alterou = true;
+      }
+    });
+    if (alterou) {
+      renderizarPainelRastos();
+      guardarRastoLocal();
+    }
+  }
 
-    if (estado.trilho.length > 0) {
-      const ultimo = estado.trilho[estado.trilho.length - 1];
-      const d = calcularDistanciaMetros(ultimo.lat, ultimo.lon, lat, lon);
-      // Ignorar ruído GPS se deslocamento for menor que 3 metros
-      if (d < 3) return;
-      estado.distanciaTrilhoM += d;
+  // ==========================================
+  // AVISO DE BARCO À DERIVA
+  // ==========================================
+  const derivaEstado = {
+    ativa: false,
+    raioAlertaM: 50,
+    inicio: null,
+    marcador: null,
+    circulo: null,
+    linha: null,
+    ultimoAlertaTs: 0
+  };
+
+  function tocarAlertaDerivaDiscreto() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(740, ctx.currentTime);
+      gain.gain.setValueAtTime(0.06, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.26);
+    } catch (_) {}
+  }
+
+  function alternarAvisoDeriva() {
+    const btn = document.getElementById('btnBarcoDeriva');
+    if (derivaEstado.ativa) {
+      derivaEstado.ativa = false;
+      if (estado.mapa) {
+        if (derivaEstado.marcador) estado.mapa.removeLayer(derivaEstado.marcador);
+        if (derivaEstado.circulo) estado.mapa.removeLayer(derivaEstado.circulo);
+        if (derivaEstado.linha) estado.mapa.removeLayer(derivaEstado.linha);
+      }
+      derivaEstado.marcador = null;
+      derivaEstado.circulo = null;
+      derivaEstado.linha = null;
+      derivaEstado.inicio = null;
+      if (btn) {
+        btn.style.background = '#0f172a';
+        btn.style.color = '#fde68a';
+        btn.style.borderColor = '#f59e0b';
+        btn.textContent = '⚠️ Barco à Deriva';
+      }
+      mostrarNotificacao('Aviso de Barco à Deriva desativado.', 2200);
+      return;
     }
 
-    estado.trilho.push(novoPonto);
-    estado.camadaRastoNavegacao.addLatLng([lat, lon]);
+    if (!estado.mapa) return;
+    const pos = estado.posicao
+      ? [estado.posicao.lat, estado.posicao.lon]
+      : [estado.mapa.getCenter().lat, estado.mapa.getCenter().lng];
+
+    derivaEstado.ativa = true;
+    derivaEstado.inicio = { lat: pos[0], lon: pos[1] };
+    derivaEstado.ultimoAlertaTs = 0;
+
+    derivaEstado.marcador = L.marker(pos, {
+      icon: L.divIcon({
+        className: 'marcador-deriva-inicio',
+        html: `<div style="background:#f59e0b;color:#0f172a;border:2px solid #ffffff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;box-shadow:0 2px 8px rgba(0,0,0,0.6);">⚠️</div>`,
+        iconSize: [26, 26],
+        iconAnchor: [13, 13]
+      })
+    }).addTo(estado.mapa);
+    derivaEstado.marcador.bindTooltip('⚓ Início da Deriva', { direction: 'top' });
+
+    derivaEstado.circulo = L.circle(pos, {
+      radius: derivaEstado.raioAlertaM,
+      color: '#f59e0b',
+      weight: 1.5,
+      dashArray: '5, 5',
+      fillColor: '#f59e0b',
+      fillOpacity: 0.08
+    }).addTo(estado.mapa);
+
+    derivaEstado.linha = L.polyline([pos, pos], {
+      color: '#fbbf24',
+      weight: 3,
+      dashArray: '6, 6',
+      opacity: 0.95
+    }).addTo(estado.mapa);
+
+    if (btn) {
+      btn.style.background = '#b45309';
+      btn.style.color = '#ffffff';
+      btn.style.borderColor = '#fde047';
+      btn.textContent = '⚠️ Deriva ATIVA';
+    }
+    mostrarNotificacao(`⚠️ Barco à Deriva ativo! Raio de alerta: ${derivaEstado.raioAlertaM}m.`, 3000);
+  }
+  window.alternarAvisoDeriva = alternarAvisoDeriva;
+
+  function atualizarDerivaBarco(lat, lon) {
+    if (!derivaEstado.ativa || !derivaEstado.inicio || !derivaEstado.linha) return;
+    const ini = derivaEstado.inicio;
+    const distM = calcularDistanciaMetros(ini.lat, ini.lon, lat, lon);
+    const rumoDeriva = Math.round(calcularAzimute(ini.lat, ini.lon, lat, lon));
+    const rumoRetorno = Math.round(calcularAzimute(lat, lon, ini.lat, ini.lon));
+
+    derivaEstado.linha.setLatLngs([[ini.lat, ini.lon], [lat, lon]]);
+    derivaEstado.linha.bindTooltip(
+      `⚠️ Deriva: ${Math.round(distM)} m (${rumoDeriva}°) • Voltar: ${rumoRetorno}°`,
+      { sticky: true, className: 'tooltip-batimetria' }
+    );
+
+    const btn = document.getElementById('btnBarcoDeriva');
+    if (btn) {
+      btn.textContent = `⚠️ Deriva ${Math.round(distM)}m (${rumoRetorno}°)`;
+    }
+
+    const agora = Date.now();
+    if (distM > derivaEstado.raioAlertaM && (agora - derivaEstado.ultimoAlertaTs) > 30000) {
+      derivaEstado.ultimoAlertaTs = agora;
+      tocarAlertaDerivaDiscreto();
+      mostrarNotificacao(`⚠️ Barco à deriva: ${Math.round(distM)}m do ponto inicial (rumo retorno ${rumoRetorno}°)`, 4000);
+    }
   }
 
   function perguntarExportarTrilhoGravado(distNm, totalPts) {
@@ -1105,6 +1587,65 @@
   // ==========================================
   // MARCAÇÃO RÁPIDA DE PONTO (MOB) E LISTA UNIFICADA
   // ==========================================
+  function marcarMobImediato() {
+    const agora = new Date();
+    const dataHora = agora.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    let lat, lon, origemTxt;
+
+    if (estado.posicao) {
+      lat = estado.posicao.lat;
+      lon = estado.posicao.lon;
+      origemTxt = `MOB emergência em ${dataHora} (±${Math.round(estado.posicao.precisao)}m)`;
+    } else if (estado.mapa) {
+      const centro = estado.mapa.getCenter();
+      lat = centro.lat;
+      lon = centro.lng;
+      origemTxt = `MOB emergência em ${dataHora} (carta)`;
+    } else {
+      mostrarNotificacao('A aguardar sinal GPS para marcar MOB...', 2500);
+      return;
+    }
+
+    const num = estado.waypoints.length + 1;
+    const novoWpt = {
+      id: `mob_${agora.getTime()}`,
+      nome: `${num} - 🆘 MOB (${dataHora})`,
+      lat,
+      lon,
+      ele: null,
+      desc: origemTxt,
+      sym: '🆘',
+      cor: '#ef4444',
+      origem: 'MOB',
+      manual: true,
+      criadoEmTs: agora.getTime()
+    };
+
+    renderizarWaypointsGpx([novoWpt]);
+    estado.waypoints.unshift(novoWpt);
+    atualizarContadorWaypoints();
+    atualizarListaWaypointsGaveta();
+
+    if (typeof window.integrarGpxNaPastaEventos === 'function') {
+      window.integrarGpxNaPastaEventos([novoWpt]);
+    }
+    if (window.SyncGithubNautico && typeof window.SyncGithubNautico.notificarPontoNovoLocal === 'function') {
+      window.SyncGithubNautico.notificarPontoNovoLocal();
+    }
+    const coordsTxt = formatarCoordenadaNautica(lat, lon);
+    const bannerMob = document.getElementById('mobAlertaBanner');
+    const bannerCoords = document.getElementById('mobAlertaCoords');
+    if (bannerMob) {
+      if (bannerCoords) bannerCoords.textContent = `${coordsTxt} · ${dataHora}`;
+      bannerMob.style.display = 'block';
+      clearTimeout(window.__mobBannerTimer);
+      window.__mobBannerTimer = setTimeout(() => {
+        bannerMob.style.display = 'none';
+      }, 5000);
+    }
+    mostrarNotificacao(`🆘 MOB marcado nas coordenadas atuais (${coordsTxt})!`, 4000);
+  }
+  window.marcarMobImediato = marcarMobImediato;
   function formatarDataHoraPonto(data = new Date()) {
     const pad = (n) => String(n).padStart(2, '0');
     return `${pad(data.getDate())}/${pad(data.getMonth() + 1)}/${data.getFullYear()} ${pad(data.getHours())}:${pad(data.getMinutes())}`;
@@ -1230,7 +1771,12 @@
     }
 
     const num = estado.waypoints.length + 1;
-    const nomeSugerido = `${num} - MOB (${dataHora})`;
+    const nomeSugerido = `${num} - Marca (${dataHora})`;
+
+    if (typeof window.abrirModalNovaMarca === 'function') {
+      window.abrirModalNovaMarca(lat, lon, nomeSugerido, origemTxt);
+      return;
+    }
 
     const nome = prompt('Nome do ponto marcado / MOB:', nomeSugerido);
     if (!nome) return;

@@ -1,19 +1,20 @@
 // Service Worker Offline-First para o GPS Náutico Independente
 // Funciona 100% no telemóvel mesmo com o computador desligado e sem internet no mar.
 
-const CACHE_NAME = 'gps-nautico-offline-v32';
+const CACHE_NAME = 'gps-nautico-offline-v33';
 const TILE_CACHE_NAME = 'gps-nautico-tiles-v1';
 
 const RECURSOS_ESSENCIAIS = [
   './',
   './index.html',
   './manifest.json',
-  './static/gps.css',
-  './static/gps.js',
+  './static/gps.css?v=33',
+  './static/lmgv_core.js?v=33',
+  './static/gps.js?v=33',
   './static/gps_nmea_usb.js',
   './static/aorus.js',
   './static/meteorologia.js',
-  './static/pasta_eventos.js',
+  './static/pasta_eventos.js?v=33',
   './static/diario_pesca.js',
   './static/guia_montagens.js',
   './static/agente_pesca_ui.js',
@@ -130,6 +131,7 @@ self.addEventListener('fetch', (evento) => {
     url.pathname.endsWith('.html') ||
     url.pathname.endsWith('.css') ||
     url.pathname.endsWith('/gps.js') ||
+    url.pathname.endsWith('/lmgv_core.js') ||
     url.pathname.endsWith('/gps_nmea_usb.js') ||
     url.pathname.endsWith('/pasta_eventos.js') ||
     url.pathname.endsWith('/aorus.js') ||
@@ -144,7 +146,7 @@ self.addEventListener('fetch', (evento) => {
 
   if (ehCodigoApp) {
     evento.respondWith(
-      fetch(evento.request)
+      fetch(evento.request, { cache: 'no-store' })
         .then((respostaRede) => {
           if (respostaRede && respostaRede.status === 200 && evento.request.method === 'GET') {
             const clone = respostaRede.clone();

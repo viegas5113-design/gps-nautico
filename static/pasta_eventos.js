@@ -208,6 +208,27 @@
     const info = TIPOS_MARCA[tipo] || TIPOS_MARCA.geral;
     const icone = simboloCustom || info.icone;
     const cor = corCustom || info.cor;
+    if (typeof window.criarIconeMarcaNautica === 'function') {
+      return window.criarIconeMarcaNautica(icone, cor, '');
+    }
+    if (icone === '🔺') {
+      return L.divIcon({
+        className: 'pasta-evento-pin',
+        html: `<div style="width:32px;height:32px;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 2px 6px rgba(0,0,0,0.65));"><svg viewBox="0 0 24 24" width="28" height="28"><polygon points="12,3 22,20 2,20" fill="${cor || '#ef4444'}" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/></svg></div>`,
+        iconSize: [32, 32],
+        iconAnchor: [16, 16],
+        popupAnchor: [0, -16],
+      });
+    }
+    if (icone === '🟢') {
+      return L.divIcon({
+        className: 'pasta-evento-pin',
+        html: `<div style="width:24px;height:24px;border-radius:50%;background:radial-gradient(circle at 32% 32%, #86efac, #22c55e 55%, #15803d);border:2px solid #ffffff;box-shadow:0 2px 8px rgba(0,0,0,0.55);"></div>`,
+        iconSize: [24, 24],
+        iconAnchor: [12, 12],
+        popupAnchor: [0, -12],
+      });
+    }
     return L.divIcon({
       className: 'pasta-evento-pin',
       html: `<div style="width:32px;height:32px;border-radius:50%;background:${cor};border:2px solid ${info.borda};display:flex;align-items:center;justify-content:center;font-size:16px;box-shadow:0 2px 8px rgba(0,0,0,0.45);color:#fff;">${icone}</div>`,
@@ -259,6 +280,10 @@
         const info = TIPOS_MARCA[ev.tipo] || TIPOS_MARCA.geral;
         const lat = Number(ev.lat).toFixed(5);
         const lon = Number(ev.lon).toFixed(5);
+        const detalhesPesca = [
+          ev.profundidade ? `⚓ ${escaparHtml(ev.profundidade)}m` : '',
+          ev.tipoFundo ? `🪨 ${escaparHtml(ev.tipoFundo)}` : ''
+        ].filter(Boolean).join(' · ');
         return `
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:#0f172a;border:1px solid #334155;border-left:4px solid ${ev.cor || info.cor};border-radius:8px;">
             <div onclick="window.centrarEventoGpsNautico('${escaparHtml(ev.id)}')" style="flex:1;min-width:0;cursor:pointer;" title="Clica para centrar na carta náutica">
@@ -266,7 +291,7 @@
                 ${ev.simbolo || info.icone} ${escaparHtml(ev.nome)}
               </div>
               <div style="font-size:11px;color:#94a3b8;margin-top:2px;">
-                <span style="color:${info.borda};font-weight:600;">${escaparHtml(info.nome)}</span> · ${lat}, ${lon}
+                <span style="color:${info.borda};font-weight:600;">${escaparHtml(info.nome)}</span> · ${lat}, ${lon}${detalhesPesca ? ` · <span style="color:#fbbf24;">${detalhesPesca}</span>` : ''}
               </div>
               ${ev.nota ? `<div style="font-size:10.5px;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;">${escaparHtml(ev.nota)}</div>` : ''}
             </div>
@@ -505,11 +530,15 @@
     const inpNota = document.getElementById('opcoesPontoNota');
     const selIcone = document.getElementById('opcoesPontoIcone');
     const inpCor = document.getElementById('opcoesPontoCor');
+    const inpProf = document.getElementById('opcoesPontoProfundidade');
+    const selFundo = document.getElementById('opcoesPontoFundo');
 
     if (inpNome) inpNome.value = ev.nome || '';
     if (inpLat) inpLat.value = Number.isFinite(lat) ? formatarCoordGrausMin(lat, true) : '';
     if (inpLon) inpLon.value = Number.isFinite(lon) ? formatarCoordGrausMin(lon, false) : '';
     if (inpNota) inpNota.value = ev.nota || ev.desc || '';
+    if (inpProf) inpProf.value = (ev.profundidade !== undefined && ev.profundidade !== null && ev.profundidade !== '') ? String(ev.profundidade) : '';
+    if (selFundo) selFundo.value = ev.tipoFundo || '';
 
     const tipoChave = TIPOS_MARCA[ev.tipo] ? ev.tipo : 'geral';
     const info = TIPOS_MARCA[tipoChave];
@@ -527,7 +556,11 @@
       selIcone.value = iconeAtual;
     }
     if (inpCor) {
-      inpCor.value = /^#[0-9a-f]{6}$/i.test(String(corAtual)) ? corAtual : info.cor;
+      const corHex = /^#[0-9a-f]{6}$/i.test(String(corAtual)) ? corAtual : info.cor;
+      inpCor.value = corHex;
+      if (typeof window.sincronizarPaletaEdicao === 'function') {
+        window.sincronizarPaletaEdicao(corHex);
+      }
     }
 
     window.selecionarTipoOpcoesPonto(tipoChave, true);
@@ -591,6 +624,8 @@
     const inpNota = document.getElementById('opcoesPontoNota');
     const selIcone = document.getElementById('opcoesPontoIcone');
     const inpCor = document.getElementById('opcoesPontoCor');
+    const inpProf = document.getElementById('opcoesPontoProfundidade');
+    const selFundo = document.getElementById('opcoesPontoFundo');
 
     const novoNome = inpNome ? inpNome.value.trim() : '';
     if (!novoNome) {
@@ -614,12 +649,17 @@
     const novoIcone = (selIcone && selIcone.value) ? selIcone.value : info.icone;
     const novaCor = (inpCor && inpCor.value) ? inpCor.value : info.cor;
 
+    const novaProf = inpProf && inpProf.value.trim() !== '' ? inpProf.value.trim() : '';
+    const novoFundo = selFundo ? selFundo.value : '';
+
     ev.nome = novoNome;
     ev.lat = Number(novaLat.toFixed(7));
     ev.lon = Number(novaLon.toFixed(7));
     ev.tipo = info.chave;
     ev.simbolo = novoIcone;
     ev.cor = novaCor;
+    ev.profundidade = novaProf;
+    ev.tipoFundo = novoFundo;
     ev.nota = novaNota;
     ev.manual = true;
 
@@ -672,7 +712,11 @@
   function adicionarEvento(lat, lon) {
     const info = TIPOS_MARCA[tipoSelecionado] || TIPOS_MARCA.geral;
     const inputNome = document.getElementById('pastaEventoNome');
+    const inputProf = document.getElementById('pastaEventoProfundidade');
+    const selectFundo = document.getElementById('pastaEventoFundo');
     const nomeManual = inputNome ? inputNome.value.trim() : '';
+    const profVal = inputProf && inputProf.value.trim() !== '' ? inputProf.value.trim() : '';
+    const fundoVal = selectFundo ? selectFundo.value : '';
     const numeroSeq = obterProximoNumeroSequencial();
     const agora = new Date();
     const dataHora = formatarDataHoraPonto(agora);
@@ -685,6 +729,8 @@
       tipo: info.chave,
       lat: Number(lat.toFixed(6)),
       lon: Number(lon.toFixed(6)),
+      profundidade: profVal,
+      tipoFundo: fundoVal,
       nota: notaAuto,
       manual: true,
       criadoEmTs: agora.getTime(),
@@ -703,6 +749,8 @@
         lat: novo.lat,
         lon: novo.lon,
         desc: novo.nota,
+        profundidade: novo.profundidade,
+        tipoFundo: novo.tipoFundo,
         sym: info.nome,
         tipo: novo.tipo,
         origem: 'Manual',
@@ -712,11 +760,150 @@
     }
 
     if (inputNome) inputNome.value = '';
+    if (inputProf) inputProf.value = '';
+    if (selectFundo) selectFundo.value = '';
     if (window.SyncGithubNautico && typeof window.SyncGithubNautico.notificarPontoNovoLocal === 'function') {
       window.SyncGithubNautico.notificarPontoNovoLocal();
     }
     notificarPonto(`✅ Ponto gravado: ${novo.nome}`);
   }
+
+  window.sincronizarPaletaEdicao = function sincronizarPaletaEdicao(corHex) {
+    const box = document.getElementById('opcoesPontoPaletaCores');
+    if (!box) return;
+    const alvo = String(corHex || '').toLowerCase();
+    box.querySelectorAll('.paleta-cor-dot').forEach((btn) => {
+      btn.classList.toggle('ativo', (btn.dataset.cor || '').toLowerCase() === alvo);
+    });
+  };
+
+  window.selecionarCorEdicaoMarca = function selecionarCorEdicaoMarca(corHex) {
+    const inpCor = document.getElementById('opcoesPontoCor');
+    if (inpCor) inpCor.value = corHex;
+    window.sincronizarPaletaEdicao(corHex);
+  };
+
+  window.sincronizarPaletaNovaMarca = function sincronizarPaletaNovaMarca(corHex) {
+    const box = document.getElementById('novaMarcaPaletaCores');
+    if (!box) return;
+    const alvo = String(corHex || '').toLowerCase();
+    box.querySelectorAll('.paleta-cor-dot').forEach((btn) => {
+      btn.classList.toggle('ativo', (btn.dataset.cor || '').toLowerCase() === alvo);
+    });
+  };
+
+  window.selecionarCorNovaMarca = function selecionarCorNovaMarca(corHex) {
+    const inpCor = document.getElementById('novaMarcaCor');
+    if (inpCor) inpCor.value = corHex;
+    window.sincronizarPaletaNovaMarca(corHex);
+  };
+
+  window.abrirModalNovaMarca = function abrirModalNovaMarca(lat, lon, nomeSugerido, origemTxt) {
+    const modal = document.getElementById('novaMarcaModal');
+    if (!modal) return;
+    const inpNome = document.getElementById('novaMarcaNome');
+    const inpLat = document.getElementById('novaMarcaLat');
+    const inpLon = document.getElementById('novaMarcaLon');
+    const inpProf = document.getElementById('novaMarcaProfundidade');
+    const selFundo = document.getElementById('novaMarcaFundo');
+    const inpNota = document.getElementById('novaMarcaNota');
+    const selIcone = document.getElementById('novaMarcaIcone');
+    const inpCor = document.getElementById('novaMarcaCor');
+
+    if (inpNome) inpNome.value = nomeSugerido || '';
+    if (inpLat) inpLat.value = formatarCoordGrausMin(Number(lat), true);
+    if (inpLon) inpLon.value = formatarCoordGrausMin(Number(lon), false);
+    if (inpProf) inpProf.value = '';
+    if (selFundo) selFundo.value = '';
+    if (inpNota) inpNota.value = origemTxt || '';
+    if (selIcone) selIcone.value = '📍';
+    if (inpCor) {
+      inpCor.value = '#2563eb';
+      window.sincronizarPaletaNovaMarca('#2563eb');
+    }
+    modal.style.display = 'flex';
+  };
+
+  window.fecharModalNovaMarca = function fecharModalNovaMarca() {
+    const modal = document.getElementById('novaMarcaModal');
+    if (modal) modal.style.display = 'none';
+  };
+
+  window.confirmarNovaMarca = function confirmarNovaMarca() {
+    const inpNome = document.getElementById('novaMarcaNome');
+    const inpLat = document.getElementById('novaMarcaLat');
+    const inpLon = document.getElementById('novaMarcaLon');
+    const inpProf = document.getElementById('novaMarcaProfundidade');
+    const selFundo = document.getElementById('novaMarcaFundo');
+    const inpNota = document.getElementById('novaMarcaNota');
+    const selIcone = document.getElementById('novaMarcaIcone');
+    const inpCor = document.getElementById('novaMarcaCor');
+
+    const nomeRaw = inpNome ? inpNome.value.trim() : '';
+    if (!nomeRaw) {
+      notificarPonto('⚠️ Indica o nome da marca.');
+      if (inpNome) inpNome.focus();
+      return;
+    }
+    const lat = inpLat ? parseCoordenadaNautica(inpLat.value, true) : NaN;
+    const lon = inpLon ? parseCoordenadaNautica(inpLon.value, false) : NaN;
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+      notificarPonto('⚠️ Coordenadas inválidas. Usa Graus Min (ex: 37° 04.520\' N).');
+      return;
+    }
+
+    const agora = new Date();
+    const profVal = inpProf && inpProf.value.trim() !== '' ? inpProf.value.trim() : '';
+    const fundoVal = selFundo ? selFundo.value : '';
+    const notaVal = inpNota ? inpNota.value.trim() : '';
+    const simboloEscolhido = (selIcone && selIcone.value) ? selIcone.value : '📍';
+    const corEscolhida = (inpCor && inpCor.value) ? inpCor.value : '#2563eb';
+
+    const novo = {
+      id: `mob_${agora.getTime()}`,
+      nome: nomeRaw,
+      tipo: 'geral',
+      simbolo: simboloEscolhido,
+      cor: corEscolhida,
+      lat: Number(lat.toFixed(6)),
+      lon: Number(lon.toFixed(6)),
+      profundidade: profVal,
+      tipoFundo: fundoVal,
+      nota: notaVal,
+      manual: true,
+      criadoEmTs: agora.getTime(),
+      criado_em: agora.toISOString().slice(0, 19).replace('T', ' '),
+      origem: ficheiroAtivo || DEFAULT_GPX_NAME,
+    };
+
+    eventos.unshift(novo);
+    guardarLocal();
+    renderizarTudo();
+
+    if (typeof window.adicionarWaypointPrincipal === 'function') {
+      window.adicionarWaypointPrincipal({
+        id: novo.id,
+        nome: novo.nome,
+        lat: novo.lat,
+        lon: novo.lon,
+        desc: novo.nota,
+        profundidade: novo.profundidade,
+        tipoFundo: novo.tipoFundo,
+        sym: novo.simbolo,
+        cor: novo.cor,
+        tipo: 'geral',
+        origem: 'Manual',
+        manual: true,
+        criadoEmTs: novo.criadoEmTs,
+      }, { noTopo: true, renderizarNoMapa: true });
+    }
+
+    if (window.SyncGithubNautico && typeof window.SyncGithubNautico.notificarPontoNovoLocal === 'function') {
+      window.SyncGithubNautico.notificarPontoNovoLocal();
+    }
+    window.fecharModalNovaMarca();
+    notificarPonto(`📍 Marca guardada: ${novo.nome}`);
+  };
 
   function gerarConteudoGpx() {
     const linhas = [
@@ -865,6 +1052,18 @@
     });
   };
 
+  let corMarcaRapidaAtiva = '';
+  window.selecionarCorMarcaRapida = function selecionarCorMarcaRapida(corHex) {
+    corMarcaRapidaAtiva = corHex || '';
+    const box = document.getElementById('marcasRapidasPaletaCores');
+    if (box) {
+      const alvo = corMarcaRapidaAtiva.toLowerCase();
+      box.querySelectorAll('.paleta-cor-dot').forEach((btn) => {
+        btn.classList.toggle('ativo', (btn.dataset.cor || '').toLowerCase() === alvo);
+      });
+    }
+  };
+
   window.marcarRapidoAorus = function marcarRapidoAorus(simbolo, nomeBase, cor, categoria) {
     const { lat, lon } = obterCoordenadasAtuais();
     const tipo = TIPOS_MARCA[categoria] ? categoria : 'geral';
@@ -874,11 +1073,12 @@
     const agora = new Date();
     const dataHora = formatarDataHoraPonto(agora);
     const nomeFinal = formatarNomeComNumero(numeroSeq, nomeManual, `${nomeBase} (${dataHora})`);
+    const corFinal = corMarcaRapidaAtiva || cor || TIPOS_MARCA[tipo].cor;
     const novo = {
       id: `ev_${agora.getTime()}_${Math.random().toString(36).slice(2, 7)}`,
       tipo,
       simbolo: simbolo || TIPOS_MARCA[tipo].icone,
-      cor: cor || TIPOS_MARCA[tipo].cor,
+      cor: corFinal,
       nome: nomeFinal,
       lat: Number(lat),
       lon: Number(lon),

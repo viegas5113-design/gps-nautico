@@ -2673,3 +2673,264 @@ html, body {
   cursor: pointer;
   white-space: nowrap;
 }
+/* ==========================================
+   1. BOTÃO MOB EM DESTAQUE + ALERTA VISUAL
+   ========================================== */
+.dock-btn-mob {
+  flex: 1.45;
+  min-width: 72px;
+  background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%) !important;
+  color: #ffffff !important;
+  border: 2px solid #fecaca !important;
+  border-radius: 12px;
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.55);
+  padding: 6px 10px;
+}
+
+.dock-btn-mob .dock-icon {
+  font-size: 17px;
+}
+
+.dock-btn-mob:active {
+  transform: scale(0.94);
+  background: #991b1b !important;
+}
+
+.mob-alerta-banner {
+  position: fixed;
+  top: 66px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2600;
+  background: linear-gradient(90deg, #991b1b, #dc2626, #991b1b);
+  color: #ffffff;
+  border: 2px solid #fde047;
+  border-radius: 12px;
+  padding: 10px 18px;
+  text-align: center;
+  box-shadow: 0 8px 28px rgba(220, 38, 38, 0.65);
+  animation: pulse-mob-banner 0.8s infinite alternate;
+  max-width: 92vw;
+  pointer-events: none;
+}
+
+.mob-alerta-titulo {
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+}
+
+.mob-alerta-coords {
+  font-size: 12px;
+  font-weight: 700;
+  color: #fef08a;
+  margin-top: 2px;
+}
+
+@keyframes pulse-mob-banner {
+  from { box-shadow: 0 4px 16px rgba(220, 38, 38, 0.5); }
+  to { box-shadow: 0 6px 30px rgba(250, 204, 21, 0.75); }
+}
+
+.marcador-mob-destaque {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #dc2626;
+  border: 3px solid #fef08a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.9);
+  animation: pulse-gravar 1.2s infinite;
+}
+
+/* ==========================================
+   2. PALETA DE CORES PARA MARCAS E RASTOS
+   ========================================== */
+.paleta-cores-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.paleta-cores-inline {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.paleta-cor-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid #475569;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.12s, border-color 0.12s;
+  flex-shrink: 0;
+}
+
+.paleta-cor-dot:hover {
+  transform: scale(1.12);
+}
+
+.paleta-cor-dot.ativo {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.5);
+  transform: scale(1.12);
+}
+
+/* ==========================================
+   3. TRÊS RASTOS INDEPENDENTES
+   ========================================== */
+.rastos-multiplos-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid #334155;
+}
+
+.rasto-item-card {
+  background: #020617;
+  border: 1px solid #1e293b;
+  border-radius: 8px;
+  padding: 7px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rasto-item-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.rasto-item-nome {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #f8fafc;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rasto-item-acoes {
+  display: flex;
+  gap: 4px;
+}
+
+.rasto-btn-mini {
+  padding: 4px 6px;
+  border-radius: 6px;
+  border: 1px solid #334155;
+  background: #1e293b;
+  color: #e2e8f0;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.rasto-btn-mini.gravando {
+  background: #991b1b;
+  border-color: #ef4444;
+  color: #ffffff;
+}
+
+.rasto-btn-mini.oculto {
+  opacity: 0.65;
+  background: #0f172a;
+}
+
+.rasto-item-estilo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.rasto-espessura-grupo {
+  display: flex;
+  gap: 3px;
+}
+
+.rasto-espessura-btn {
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid #334155;
+  background: #0f172a;
+  color: #cbd5e1;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rasto-espessura-btn.ativo {
+  background: #0284c7;
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
+/* ==========================================
+   4. CARTAS NÁUTICAS IMPORTADAS
+   ========================================== */
+.carta-importada-card {
+  background: #020617;
+  border: 1px solid #1e293b;
+  border-radius: 7px;
+  padding: 7px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.carta-importada-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.carta-importada-nome {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #f8fafc;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.carta-importada-badge {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #0c4a6e;
+  color: #7dd3fc;
+  text-transform: uppercase;
+  flex-shrink: 0;
+}
+
+.carta-importada-opacidade {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  color: #94a3b8;
+}
