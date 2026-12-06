@@ -352,14 +352,36 @@
 
   async function lerFicheiroRemoto(repo, pat, caminho = SYNC_PATH, campoLista = 'pontos') {
     const url = `${construirUrlContents(repo, caminho)}?ref=main`;
-    const resp = await fetch(url, {
-      method: 'GET',
-      cache: 'no-store',
-      headers: {
-        Accept: 'application/vnd.github+json',
-        Authorization: `Bearer ${pat}`,
-      },
-    });
+    const headers = { Accept: 'application/vnd.github+json' };
+    if (pat) {
+      headers.Authorization = `Bearer ${pat}`;
+    }
+
+    let resp;
+    try {
+      resp = await fetch(url, {
+        method: 'GET',
+        cache: 'no-store',
+        headers,
+      });
+    } catch (_) {
+      resp = null;
+    }
+
+    if ((!resp || !resp.ok) && !pat) {
+      try {
+        const localResp = await fetch(`./${caminho}`, { method: 'GET', cache: 'no-store' });
+        if (localResp.ok) {
+          const parsedLocal = await localResp.json();
+          const itensLocal = Array.isArray(parsedLocal?.[campoLista]) ? parsedLocal[campoLista] : [];
+          return { existe: true, sha: null, itens: itensLocal, pontos: itensLocal };
+        }
+      } catch (_) {}
+    }
+
+    if (!resp) {
+      throw new Error('Sem ligação à API do GitHub');
+    }
 
     if (resp.status === 404) {
       return { existe: false, sha: null, itens: [] };
@@ -439,7 +461,7 @@
     const paraEnviar = locais.filter((p) => !chavesRemotas.has(chaveUnica(p)));
 
     const deveCriarInicial = !remoto.existe && (locais.length > 0 || criarSeInexistente || !silencioso);
-    if (paraEnviar.length > 0 || deveCriarInicial) {
+    if (pat && (paraEnviar.length > 0 || deveCriarInicial)) {
       const mapaUnificado = new Map();
       [...locais, ...pontosRemotos].forEach((p) => {
         const c = chaveUnica(p);
@@ -546,7 +568,7 @@
     }
 
     const deveCriarInicial = !remoto.existe && (locais.length > 0 || criarSeInexistente || !silencioso);
-    if (remotoDesatualizado || deveCriarInicial) {
+    if (pat && (remotoDesatualizado || deveCriarInicial)) {
       await gravarFicheiroRemoto(
         repo,
         pat,
@@ -575,13 +597,10 @@
 
   async function sincronizarAgora({ silencioso = false, criarSeInexistente = false } = {}) {
     const { repo, pat } = obterConfig();
-    if (!pat) {
+    if (!pat && !silencioso) {
       atualizarIndicadorUI();
-      if (!silencioso) {
-        abrirConfigSync();
-        notificar('⚙️ Configura o Token do GitHub nas Definições para sincronizar.');
-      }
-      return { sucesso: false, motivo: 'sem_config' };
+      abrirConfigSync();
+      notificar('⚙️ Configura o Token do GitHub nas Definições para enviar marcas (a importar novas marcas disponíveis...).');
     }
 
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {

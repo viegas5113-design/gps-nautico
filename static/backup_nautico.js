@@ -10,13 +10,29 @@
   let timerSilencioso = null;
   let envioEmCurso = false;
 
+  function obterOrigemServidorLocal() {
+    const orig = String(window.location.origin || '').replace(/\/+$/, '');
+    if (
+      /^https?:\/\/(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.|127\.0\.0\.1|localhost)/i.test(orig) ||
+      /^https:\/\/[-a-z0-9.]+\.trycloudflare\.com$/i.test(orig)
+    ) {
+      return orig;
+    }
+    return '';
+  }
+
   function obterBaseUrl() {
     try {
       const val = localStorage.getItem(CHAVE_URL_VIGILANTE);
       const limpa = (val && val.trim() ? val.trim() : URL_PADRAO).replace(/\/+$/, '');
-      return limpa.endsWith('/api/chat') ? limpa.slice(0, -9) : limpa;
+      const base = limpa.endsWith('/api/chat') ? limpa.slice(0, -9) : limpa;
+      if (window.location.protocol === 'https:' && /^http:\/\//i.test(base)) {
+        const orig = obterOrigemServidorLocal();
+        if (orig) return orig;
+      }
+      return base;
     } catch (_) {
-      return URL_PADRAO;
+      return obterOrigemServidorLocal() || URL_PADRAO;
     }
   }
 

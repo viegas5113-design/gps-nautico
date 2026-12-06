@@ -1,4 +1,45 @@
 {
-  "ultima_atualizacao": null,
-  "marcas": []
+  "ultima_atualizacao": "2026-11-28T11:01:34",
+  "marcas": [
+    {
+      "id": "ev-1795461053616-959",
+      "nome": "3803 - Lula (23/11/2026 19:10)",
+      "tipo": "rocha",
+      "lat": 37.0789667,
+      "lon": -8.6962,
+      "nota": "Marcado em 23/11/2026 19:10",
+      "manual": true,
+      "criadoEmTs": 1795461053616,
+      "criado_em": "2026-11-23 19:10:53",
+      "origem": "Manual",
+      "simbolo": "🪨",
+      "cor": "#57534e"
+    },
+    {
+      "id": "mob_1795365120994",
+      "nome": "MOb hotel 🏩 3805",
+      "tipo": "lula",
+      "lat": 37.098836,
+      "lon": -8.650255,
+      "criado_em": "2026-11-22 16:32:01",
+      "origem": "Manual",
+      "simbolo": "🦑",
+      "cor": "#db2777",
+      "nota": "",
+      "manual": true
+    },
+    {
+      "id": "wpt_1795855399263_3653",
+      "nome": "WPT_3656",
+      "tipo": "rocha",
+      "simbolo": "🪨",
+      "cor": "#57534e",
+      "lat": 37.09825,
+      "lon": -8.65175,
+      "nota": "",
+      "criado_em": "2026-11-28 08:43:36",
+      "origem": "Manual",
+      "manual": true
+    }
+  ]
 }

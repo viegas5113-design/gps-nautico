@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="static/vendor/MarkerCluster.Default.css">
   
   <!-- Estilos Customizados do GPS Móvel -->
-  <link rel="stylesheet" href="static/gps.css?v=36">
+  <link rel="stylesheet" href="static/gps.css?v=37">
 </head>
 <body>
   <div id="app-container">
@@ -51,6 +51,9 @@
 
       <!-- Ações Rápidas de Topo -->
       <div class="top-actions">
+        <button id="btnLigarTelemovel" type="button" onclick="window.abrirPainelLigarTelemovel && window.abrirPainelLigarTelemovel()" title="Ligar Telemóvel ao Computador (QR Code, Link HTTPS e Wi-Fi)" style="background:#0f766e;color:#ecfdf5;border:1px solid #2dd4bf;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">
+          📱 Ligar Telemóvel
+        </button>
         <button id="btnLmgvCamadas" type="button" onclick="window.LmgvCore && window.LmgvCore.alternarPainelCamadas()" title="Camadas, Batimetria, Regiões de Portugal e Guardar Zona Offline" style="background:#0c4a6e;color:#e0f2fe;border:1px solid #38bdf8;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">
           🗺️ Camadas &amp; Offline
         </button>
@@ -592,6 +595,40 @@
       </div>
     </div>
 
+    <!-- PAINEL LIGAR TELEMÓVEL AO COMPUTADOR (QR CODE + TUNNEL HTTPS + WI-FI LOCAL) -->
+    <div id="ligarTelemovelModal" class="opcoes-ponto-overlay" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="ligarTelemovelTitulo" onclick="if(event.target===this && window.fecharPainelLigarTelemovel) window.fecharPainelLigarTelemovel()">
+      <div class="opcoes-ponto-card" style="max-width:420px;">
+        <div class="opcoes-ponto-header">
+          <div id="ligarTelemovelTitulo" class="opcoes-ponto-titulo">📱 Ligar Telemóvel &amp; Computador</div>
+          <button type="button" class="opcoes-ponto-fechar" onclick="window.fecharPainelLigarTelemovel && window.fecharPainelLigarTelemovel()" title="Fechar">✖</button>
+        </div>
+        <div class="opcoes-ponto-body" style="align-items:center;text-align:center;">
+          <div style="font-size:12px;color:#cbd5e1;line-height:1.4;">
+            Aponta a câmara do telemóvel para o Código QR abaixo para abrir o GPS Náutico em HTTPS e instalar no telemóvel:
+          </div>
+          <div style="background:#fff;padding:10px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;border:2px solid #2dd4bf;">
+            <img id="imgQrCodeTelemovel" src="static/qrcode_publico.png" alt="QR Code GPS Náutico" style="width:190px;height:190px;object-fit:contain;display:block;">
+          </div>
+          <div style="width:100%;text-align:left;display:flex;flex-direction:column;gap:6px;">
+            <label class="opcoes-ponto-label" for="inputLinkTunnelTelemovel" style="margin:0;">🔒 Link HTTPS (Tunnel / Telemóvel):</label>
+            <div style="display:flex;gap:6px;">
+              <input type="text" id="inputLinkTunnelTelemovel" class="opcoes-ponto-input" readonly value="A obter endereço..." style="flex:1;font-size:12px;">
+              <button type="button" onclick="window.copiarLinkTelemovel && window.copiarLinkTelemovel('tunnel')" style="padding:7px 10px;border:none;border-radius:8px;background:#0284c7;color:#fff;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">📋 Copiar</button>
+            </div>
+            <label class="opcoes-ponto-label" for="inputLinkWifiLocal" style="margin:4px 0 0 0;">📶 Endereço Wi-Fi Local (PC em Casa):</label>
+            <div style="display:flex;gap:6px;">
+              <input type="text" id="inputLinkWifiLocal" class="opcoes-ponto-input" readonly value="http://192.168.1.195:8099/" style="flex:1;font-size:12px;">
+              <button type="button" onclick="window.copiarLinkTelemovel && window.copiarLinkTelemovel('local')" style="padding:7px 10px;border:1px solid #475569;border-radius:8px;background:#1e293b;color:#fff;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">📋 Copiar</button>
+            </div>
+          </div>
+          <div id="ligarTelemovelStatus" style="width:100%;padding:8px 10px;border-radius:8px;background:#020617;border:1px solid #1e293b;font-size:11.5px;color:#94a3b8;line-height:1.4;text-align:left;">
+            Com o telemóvel ligado, podes sincronizar marcas por Wi-Fi/Tunnel ou via GitHub.
+          </div>
+          <button type="button" class="opcoes-ponto-btn-nav" style="width:100%;padding:9px 12px;font-size:13px;" onclick="window.fecharPainelLigarTelemovel && window.fecharPainelLigarTelemovel(); window.abrirPainelSyncWifi && window.abrirPainelSyncWifi()">🔄 Abrir Sincronização Wi-Fi (PC ↔ Telemóvel)</button>
+        </div>
+      </div>
+    </div>
+
     <!-- PAINEL MODO GPS AORUS (100% HTML/JS/CSS) -->
     <section id="aorusPanel" class="aorus-panel" style="display:none;" aria-label="Modo GPS Aorus">
       <div class="aorus-grid-top">
@@ -894,16 +931,16 @@
   <script src="static/vendor/leaflet.js"></script>
   <script src="static/vendor/leaflet.markercluster.js"></script>
   <script src="static/vendor/togeojson.umd.js"></script>
-  <script src="static/lmgv_core.js?v=36"></script>
-  <script src="static/gps.js?v=36"></script>
+  <script src="static/lmgv_core.js?v=37"></script>
+  <script src="static/gps.js?v=37"></script>
   <script src="static/gps_nmea_usb.js"></script>
-  <script src="static/pasta_eventos.js?v=36"></script>
+  <script src="static/pasta_eventos.js?v=37"></script>
   <script src="static/aorus.js"></script>
   <script src="static/meteorologia.js"></script>
   <script src="static/diario_pesca.js"></script>
   <script src="static/guia_montagens.js"></script>
   <script src="static/agente_pesca_ui.js"></script>
-  <script src="static/backup_nautico.js"></script>
+  <script src="static/backup_nautico.js?v=37"></script>
   <script src="static/sync_github.js"></script>
 </body>
 </html>

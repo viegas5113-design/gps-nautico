@@ -1219,13 +1219,22 @@
   const SYNC_WIFI_URL_KEY = 'gps_nautico_sync_wifi_url_v1';
 
   function obterUrlSyncWifiPadrao() {
+    const orig = String(window.location.origin || '').replace(/\/+$/, '');
+    const ehTunnelOuLocal =
+      /^https?:\/\/(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.|127\.0\.0\.1|localhost)/i.test(orig) ||
+      /^https:\/\/[-a-z0-9.]+\.trycloudflare\.com$/i.test(orig);
     try {
       const guardada = localStorage.getItem(SYNC_WIFI_URL_KEY);
-      if (guardada && guardada.trim()) return guardada.trim().replace(/\/+$/, '');
+      if (guardada && guardada.trim()) {
+        const limpa = guardada.trim().replace(/\/+$/, '');
+        // Evitar Mixed Content se a página estiver em HTTPS (ex: Tunnel) e a URL guardada for HTTP LAN
+        if (!(window.location.protocol === 'https:' && /^http:\/\//i.test(limpa) && ehTunnelOuLocal)) {
+          return limpa;
+        }
+      }
     } catch (_) {}
-    const orig = String(window.location.origin || '');
-    if (/^https?:\/\/(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.|127\.0\.0\.1|localhost)/i.test(orig)) {
-      return orig.replace(/\/+$/, '');
+    if (ehTunnelOuLocal) {
+      return orig;
     }
     return 'http://192.168.1.195:8099';
   }
@@ -1269,6 +1278,67 @@
   window.fecharPainelSyncWifi = function fecharPainelSyncWifi() {
     const modal = document.getElementById('syncWifiModal');
     if (modal) modal.style.display = 'none';
+  };
+
+  window.abrirPainelLigarTelemovel = async function abrirPainelLigarTelemovel() {
+    const modal = document.getElementById('ligarTelemovelModal');
+    const imgQr = document.getElementById('imgQrCodeTelemovel');
+    const inpTunnel = document.getElementById('inputLinkTunnelTelemovel');
+    const inpLocal = document.getElementById('inputLinkWifiLocal');
+    const statusEl = document.getElementById('ligarTelemovelStatus');
+    if (!modal) return;
+    modal.style.display = 'flex';
+
+    if (imgQr) {
+      imgQr.src = `/api/qrcode?t=${Date.now()}`;
+      imgQr.onerror = () => {
+        imgQr.onerror = null;
+        imgQr.src = `static/qrcode_publico.png?t=${Date.now()}`;
+      };
+    }
+
+    try {
+      const resp = await fetchComTimeout('/api/rede', { method: 'GET' }, 3000);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const dados = await resp.json();
+      if (inpTunnel) inpTunnel.value = dados.url_tunnel || dados.url_principal || window.location.origin;
+      if (inpLocal) inpLocal.value = dados.url_local || `http://${dados.ip_principal || '192.168.1.195'}:${dados.porta || 8099}/`;
+      if (statusEl) {
+        statusEl.textContent = dados.url_tunnel
+          ? '✅ Servidor do PC e Tunnel HTTPS ativos. Aponta a câmara do telemóvel para o QR Code.'
+          : '📶 Servidor local ativo na rede Wi-Fi de casa.';
+        statusEl.style.color = '#a7f3d0';
+      }
+    } catch (_) {
+      const orig = String(window.location.origin || '');
+      if (inpTunnel) inpTunnel.value = orig;
+      if (inpLocal) inpLocal.value = obterUrlSyncWifiPadrao();
+      if (statusEl) {
+        statusEl.textContent = 'ℹ️ A mostrar o QR Code guardado. Para gerar um novo link HTTPS, inicia o servidor no PC.';
+        statusEl.style.color = '#fde68a';
+      }
+    }
+  };
+
+  window.fecharPainelLigarTelemovel = function fecharPainelLigarTelemovel() {
+    const modal = document.getElementById('ligarTelemovelModal');
+    if (modal) modal.style.display = 'none';
+  };
+
+  window.copiarLinkTelemovel = async function copiarLinkTelemovel(tipo) {
+    const inp = document.getElementById(tipo === 'local' ? 'inputLinkWifiLocal' : 'inputLinkTunnelTelemovel');
+    const valor = inp ? inp.value.trim() : '';
+    if (!valor) return;
+    try {
+      await navigator.clipboard.writeText(valor);
+      notificarPonto('📋 Link copiado!');
+    } catch (_) {
+      if (inp) {
+        inp.select();
+        document.execCommand('copy');
+        notificarPonto('📋 Link copiado!');
+      }
+    }
   };
 
   function recolherMarcasParaSyncWifi() {
