@@ -567,6 +567,18 @@
       }
     }
 
+    const origAtual = String(window.location.origin || '');
+    const ehServidorLocalOuTunnel =
+      /^https?:\/\/(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.|127\.0\.0\.1|localhost)/i.test(origAtual) ||
+      /^https:\/\/[-a-z0-9.]+\.trycloudflare\.com$/i.test(origAtual);
+    if (ehServidorLocalOuTunnel && unificados.length > 0) {
+      fetch('/api/diario', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ registos: unificados }),
+      }).catch(() => {});
+    }
+
     const deveCriarInicial = !remoto.existe && (locais.length > 0 || criarSeInexistente || !silencioso);
     if (pat && (remotoDesatualizado || deveCriarInicial)) {
       await gravarFicheiroRemoto(

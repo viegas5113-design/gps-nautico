@@ -1415,10 +1415,70 @@
     }
   }
 
+  const DIARIO_STORAGE_KEY = 'gps_nautico_diario_pesca_v1';
+
+  function lerDiarioLocalStorage() {
+    try {
+      const bruto = localStorage.getItem(DIARIO_STORAGE_KEY);
+      if (!bruto) return [];
+      const parsed = JSON.parse(bruto);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function integrarDiarioServidor(recebidos) {
+    if (!Array.isArray(recebidos) || recebidos.length === 0) return { novas: 0, atualizadas: 0 };
+    const atuais = lerDiarioLocalStorage();
+    const porId = new Map();
+    for (const r of atuais) {
+      if (r && r.id !== undefined && r.id !== null) porId.set(String(r.id), r);
+    }
+
+    let novas = 0;
+    let atualizadas = 0;
+    let alterou = false;
+
+    for (const r of recebidos) {
+      if (!r || r.id === undefined || r.id === null) continue;
+      const rid = String(r.id);
+      const existente = porId.get(rid);
+      if (!existente) {
+        porId.set(rid, r);
+        novas += 1;
+        alterou = true;
+      } else {
+        const tsNovo = Date.parse(r.atualizadoEm || '') || 0;
+        const tsAnt = Date.parse(existente.atualizadoEm || '') || 0;
+        if (tsNovo > tsAnt) {
+          porId.set(rid, r);
+          atualizadas += 1;
+          alterou = true;
+        }
+      }
+    }
+
+    if (alterou) {
+      const unificados = Array.from(porId.values()).sort((a, b) =>
+        `${b.data || ''} ${b.hora || ''}`.localeCompare(`${a.data || ''} ${a.hora || ''}`)
+      );
+      try {
+        localStorage.setItem(DIARIO_STORAGE_KEY, JSON.stringify(unificados));
+        if (window.DiarioPesca && typeof window.DiarioPesca.recarregarLocal === 'function') {
+          window.DiarioPesca.recarregarLocal();
+        }
+      } catch (_) {}
+    }
+
+    return { novas, atualizadas };
+  }
+
   window.enviarMarcasWifi = async function enviarMarcasWifi() {
     const baseUrl = window.guardarUrlSyncWifi();
     const marcas = recolherMarcasParaSyncWifi();
-    atualizarStatusSyncWifi(`⏳ A enviar ${marcas.length} marca(s) para ${baseUrl}...`);
+    const registosDiario = lerDiarioLocalStorage();
+    atualizarStatusSyncWifi(`⏳ A enviar ${marcas.length} marca(s) e ${registosDiario.length} registo(s) do diário para ${baseUrl}...`);
     try {
       const resp = await fetchComTimeout(`${baseUrl}/api/marcas`, {
         method: 'POST',
@@ -1427,9 +1487,23 @@
       });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const dados = await resp.json();
-      const msg = `✅ Enviadas ${marcas.length} marca(s) para o PC (${dados.total ?? marcas.length} guardadas no servidor).`;
+
+      let totalDiario = registosDiario.length;
+      try {
+        const respDiario = await fetchComTimeout(`${baseUrl}/api/diario`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ registos: registosDiario }),
+        });
+        if (respDiario.ok) {
+          const dadosDiario = await respDiario.json();
+          totalDiario = dadosDiario.total ?? totalDiario;
+        }
+      } catch (_) {}
+
+      const msg = `✅ Enviadas ${marcas.length} marca(s) (${dados.total ?? marcas.length} no PC) e ${totalDiario} registo(s) do diário.`;
       atualizarStatusSyncWifi(msg, 'ok');
-      notificarPonto('⬆️ Marcas enviadas para o PC!');
+      notificarPonto('⬆️ Marcas e Diário enviados para o PC!');
     } catch (_) {
       const msg = '📡 Sem ligação ao PC (Wi-Fi de casa). No mar, as tuas marcas continuam guardadas offline neste aparelho.';
       atualizarStatusSyncWifi(msg, 'aviso');
@@ -1481,22 +1555,41 @@
 
   window.receberMarcasWifi = async function receberMarcasWifi() {
     const baseUrl = window.guardarUrlSyncWifi();
-    atualizarStatusSyncWifi(`⏳ A receber marcas de ${baseUrl}...`);
+    atualizarStatusSyncWifi(`⏳ A receber marcas e diário de ${baseUrl}...`);
     try {
       const resp = await fetchComTimeout(`${baseUrl}/api/marcas`, { method: 'GET', cache: 'no-store' });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const dados = await resp.json();
       const recebidas = Array.isArray(dados.marcas) ? dados.marcas : [];
-      if (recebidas.length === 0) {
-        atualizarStatusSyncWifi('ℹ️ O servidor do PC ainda não tem marcas guardadas.', 'info');
+
+      let resMarcas = { novas: 0, atualizadas: 0 };
+      if (recebidas.length > 0) {
+        resMarcas = integrarMarcasServidor(recebidas);
+      }
+
+      let totalDiario = 0;
+      let resDiario = { novas: 0, atualizadas: 0 };
+      try {
+        const respDiario = await fetchComTimeout(`${baseUrl}/api/diario`, { method: 'GET', cache: 'no-store' });
+        if (respDiario.ok) {
+          const dadosDiario = await respDiario.json();
+          const registosDiario = Array.isArray(dadosDiario.registos) ? dadosDiario.registos : [];
+          totalDiario = registosDiario.length;
+          if (registosDiario.length > 0) {
+            resDiario = integrarDiarioServidor(registosDiario);
+          }
+        }
+      } catch (_) {}
+
+      if (recebidas.length === 0 && totalDiario === 0) {
+        atualizarStatusSyncWifi('ℹ️ O servidor do PC ainda não tem marcas nem registos do diário guardados.', 'info');
         return;
       }
 
-      const { novas, atualizadas } = integrarMarcasServidor(recebidas);
       const dataStr = dados.ultima_atualizacao ? ` (${dados.ultima_atualizacao})` : '';
-      const msg = `✅ Recebidas ${recebidas.length} marca(s) do PC: ${novas} nova(s), ${atualizadas} atualizada(s)${dataStr}.`;
+      const msg = `✅ Recebidas ${recebidas.length} marca(s) (${resMarcas.novas} nova(s)) e ${totalDiario} registo(s) do diário (${resDiario.novas} novo(s))${dataStr}.`;
       atualizarStatusSyncWifi(msg, 'ok');
-      notificarPonto(`⬇️ ${recebidas.length} marca(s) sincronizadas!`);
+      notificarPonto(`⬇️ ${recebidas.length} marca(s) e ${totalDiario} registo(s) sincronizados!`);
     } catch (_) {
       const msg = '📡 Sem ligação ao PC (Wi-Fi de casa). No mar, as tuas marcas continuam guardadas offline neste aparelho.';
       atualizarStatusSyncWifi(msg, 'aviso');
@@ -1513,11 +1606,25 @@
 
     try {
       const resp = await fetchComTimeout('/api/marcas', { method: 'GET', cache: 'no-store' }, 4000);
-      if (!resp.ok) return;
-      const dados = await resp.json();
-      const recebidas = Array.isArray(dados.marcas) ? dados.marcas : [];
-      if (recebidas.length > 0) {
-        integrarMarcasServidor(recebidas);
+      if (resp.ok) {
+        const dados = await resp.json();
+        const recebidas = Array.isArray(dados.marcas) ? dados.marcas : [];
+        if (recebidas.length > 0) {
+          integrarMarcasServidor(recebidas);
+        }
+      }
+    } catch (_) {
+      // Silencioso em modo offline
+    }
+
+    try {
+      const respDiario = await fetchComTimeout('/api/diario', { method: 'GET', cache: 'no-store' }, 4000);
+      if (respDiario.ok) {
+        const dadosDiario = await respDiario.json();
+        const registosDiario = Array.isArray(dadosDiario.registos) ? dadosDiario.registos : [];
+        if (registosDiario.length > 0) {
+          integrarDiarioServidor(registosDiario);
+        }
       }
     } catch (_) {
       // Silencioso em modo offline
