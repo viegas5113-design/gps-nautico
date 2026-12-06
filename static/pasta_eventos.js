@@ -1280,41 +1280,73 @@
     if (modal) modal.style.display = 'none';
   };
 
-  window.abrirPainelLigarTelemovel = async function abrirPainelLigarTelemovel() {
-    const modal = document.getElementById('ligarTelemovelModal');
-    const imgQr = document.getElementById('imgQrCodeTelemovel');
-    const inpTunnel = document.getElementById('inputLinkTunnelTelemovel');
-    const inpLocal = document.getElementById('inputLinkWifiLocal');
-    const statusEl = document.getElementById('ligarTelemovelStatus');
-    if (!modal) return;
-    modal.style.display = 'flex';
+  function atualizarBotoesModoQr(modo) {
+    const btnTunnel = document.getElementById('btnQrModoTunnel');
+    const btnLocal = document.getElementById('btnQrModoLocal');
+    if (btnTunnel) {
+      const ativo = modo !== 'local';
+      btnTunnel.style.background = ativo ? '#0f766e' : '#1e293b';
+      btnTunnel.style.borderColor = ativo ? '#2dd4bf' : '#475569';
+      btnTunnel.style.color = ativo ? '#fff' : '#cbd5e1';
+    }
+    if (btnLocal) {
+      const ativo = modo === 'local';
+      btnLocal.style.background = ativo ? '#0284c7' : '#1e293b';
+      btnLocal.style.borderColor = ativo ? '#38bdf8' : '#475569';
+      btnLocal.style.color = ativo ? '#fff' : '#cbd5e1';
+    }
+  }
 
+  window.selecionarModoQrTelemovel = function selecionarModoQrTelemovel(modo) {
+    const imgQr = document.getElementById('imgQrCodeTelemovel');
+    const modoNorm = modo === 'local' ? 'local' : 'tunnel';
+    atualizarBotoesModoQr(modoNorm);
     if (imgQr) {
-      imgQr.src = `/api/qrcode?t=${Date.now()}`;
+      imgQr.src = `/api/qrcode?modo=${modoNorm}&t=${Date.now()}`;
       imgQr.onerror = () => {
         imgQr.onerror = null;
         imgQr.src = `static/qrcode_publico.png?t=${Date.now()}`;
       };
     }
+  };
+
+  window.abrirPainelLigarTelemovel = async function abrirPainelLigarTelemovel() {
+    const modal = document.getElementById('ligarTelemovelModal');
+    const inpTunnel = document.getElementById('inputLinkTunnelTelemovel');
+    const inpLocal = document.getElementById('inputLinkWifiLocal');
+    const statusEl = document.getElementById('ligarTelemovelStatus');
+    if (!modal) return;
+    modal.style.display = 'flex';
+    window.selecionarModoQrTelemovel('tunnel');
 
     try {
-      const resp = await fetchComTimeout('/api/rede', { method: 'GET' }, 3000);
+      const resp = await fetchComTimeout('/api/rede', { method: 'GET' }, 7000);
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const dados = await resp.json();
-      if (inpTunnel) inpTunnel.value = dados.url_tunnel || dados.url_principal || window.location.origin;
-      if (inpLocal) inpLocal.value = dados.url_local || `http://${dados.ip_principal || '192.168.1.195'}:${dados.porta || 8099}/`;
-      if (statusEl) {
-        statusEl.textContent = dados.url_tunnel
-          ? '✅ Servidor do PC e Tunnel HTTPS ativos. Aponta a câmara do telemóvel para o QR Code.'
-          : '📶 Servidor local ativo na rede Wi-Fi de casa.';
-        statusEl.style.color = '#a7f3d0';
+      const urlLocal = dados.url_local || `http://${dados.ip_principal || '192.168.1.195'}:${dados.porta || 8099}/`;
+      if (inpLocal) inpLocal.value = urlLocal;
+      if (dados.tunnel_ativo && dados.url_tunnel) {
+        if (inpTunnel) inpTunnel.value = dados.url_tunnel;
+        window.selecionarModoQrTelemovel('tunnel');
+        if (statusEl) {
+          statusEl.textContent = '✅ Servidor do PC e Tunnel HTTPS ativos. Aponta a câmara do telemóvel para o QR Code.';
+          statusEl.style.color = '#a7f3d0';
+        }
+      } else {
+        if (inpTunnel) inpTunnel.value = 'Tunnel indisponível (a usar Wi-Fi Local)';
+        window.selecionarModoQrTelemovel('local');
+        if (statusEl) {
+          statusEl.textContent = '📶 Sem tunnel HTTPS de momento — a mostrar o QR Code Wi-Fi Local para ligar em casa.';
+          statusEl.style.color = '#fde68a';
+        }
       }
     } catch (_) {
       const orig = String(window.location.origin || '');
       if (inpTunnel) inpTunnel.value = orig;
       if (inpLocal) inpLocal.value = obterUrlSyncWifiPadrao();
+      window.selecionarModoQrTelemovel('local');
       if (statusEl) {
-        statusEl.textContent = 'ℹ️ A mostrar o QR Code guardado. Para gerar um novo link HTTPS, inicia o servidor no PC.';
+        statusEl.textContent = 'ℹ️ A mostrar o QR Code guardado. Em casa, usa o QR Wi-Fi Local.';
         statusEl.style.color = '#fde68a';
       }
     }
@@ -1405,11 +1437,53 @@
     }
   };
 
+  function integrarMarcasServidor(recebidas) {
+    let novas = 0;
+    let atualizadas = 0;
+    for (const m of recebidas) {
+      if (!m || m.id === undefined || m.id === null) continue;
+      const lat = Number(m.lat);
+      const lon = Number(m.lon);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+      const idStr = String(m.id);
+      const idx = eventos.findIndex((e) => String(e.id) === idStr);
+      const tipo = TIPOS_MARCA[m.tipo] ? m.tipo : normalizarTipoCategoria(m.tipo, m.sym, m.nota || m.desc);
+      const info = TIPOS_MARCA[tipo] || TIPOS_MARCA.geral;
+      const registo = {
+        ...m,
+        id: idStr,
+        nome: String(m.nome || 'Marca').trim(),
+        tipo,
+        simbolo: m.simbolo || (m.sym && Array.from(String(m.sym)).length <= 3 ? m.sym : info.icone),
+        cor: m.cor || info.cor,
+        lat: Number(lat.toFixed(7)),
+        lon: Number(lon.toFixed(7)),
+        nota: m.nota !== undefined ? m.nota : (m.desc || ''),
+        manual: true,
+        origem: 'Manual',
+      };
+      if (idx >= 0) {
+        eventos[idx] = registo;
+        atualizadas += 1;
+      } else {
+        eventos.unshift(registo);
+        novas += 1;
+      }
+    }
+
+    guardarLocal();
+    renderizarTudo();
+    if (typeof window.sincronizarMarcasRecebidasGps === 'function') {
+      window.sincronizarMarcasRecebidasGps(recebidas);
+    }
+    return { novas, atualizadas };
+  }
+
   window.receberMarcasWifi = async function receberMarcasWifi() {
     const baseUrl = window.guardarUrlSyncWifi();
     atualizarStatusSyncWifi(`⏳ A receber marcas de ${baseUrl}...`);
     try {
-      const resp = await fetchComTimeout(`${baseUrl}/api/marcas`, { method: 'GET' });
+      const resp = await fetchComTimeout(`${baseUrl}/api/marcas`, { method: 'GET', cache: 'no-store' });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const dados = await resp.json();
       const recebidas = Array.isArray(dados.marcas) ? dados.marcas : [];
@@ -1418,44 +1492,7 @@
         return;
       }
 
-      let novas = 0;
-      let atualizadas = 0;
-      for (const m of recebidas) {
-        if (!m || m.id === undefined || m.id === null) continue;
-        const lat = Number(m.lat);
-        const lon = Number(m.lon);
-        if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
-        const idStr = String(m.id);
-        const idx = eventos.findIndex((e) => String(e.id) === idStr);
-        const tipo = TIPOS_MARCA[m.tipo] ? m.tipo : normalizarTipoCategoria(m.tipo, m.sym, m.nota || m.desc);
-        const info = TIPOS_MARCA[tipo] || TIPOS_MARCA.geral;
-        const registo = {
-          ...m,
-          id: idStr,
-          nome: String(m.nome || 'Marca').trim(),
-          tipo,
-          simbolo: m.simbolo || (m.sym && Array.from(String(m.sym)).length <= 3 ? m.sym : info.icone),
-          cor: m.cor || info.cor,
-          lat: Number(lat.toFixed(7)),
-          lon: Number(lon.toFixed(7)),
-          nota: m.nota !== undefined ? m.nota : (m.desc || ''),
-          manual: true,
-          origem: 'Manual',
-        };
-        if (idx >= 0) {
-          eventos[idx] = registo;
-          atualizadas += 1;
-        } else {
-          eventos.unshift(registo);
-          novas += 1;
-        }
-      }
-
-      guardarLocal();
-      renderizarTudo();
-      if (typeof window.sincronizarMarcasRecebidasGps === 'function') {
-        window.sincronizarMarcasRecebidasGps(recebidas);
-      }
+      const { novas, atualizadas } = integrarMarcasServidor(recebidas);
       const dataStr = dados.ultima_atualizacao ? ` (${dados.ultima_atualizacao})` : '';
       const msg = `✅ Recebidas ${recebidas.length} marca(s) do PC: ${novas} nova(s), ${atualizadas} atualizada(s)${dataStr}.`;
       atualizarStatusSyncWifi(msg, 'ok');
@@ -1466,6 +1503,26 @@
       notificarPonto('📡 Sem ligação ao Wi-Fi de casa.');
     }
   };
+
+  async function sincronizarMarcasServidorAoArrancar() {
+    const orig = String(window.location.origin || '');
+    const ehServidorLocalOuTunnel =
+      /^https?:\/\/(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.|127\.0\.0\.1|localhost)/i.test(orig) ||
+      /^https:\/\/[-a-z0-9.]+\.trycloudflare\.com$/i.test(orig);
+    if (!ehServidorLocalOuTunnel) return;
+
+    try {
+      const resp = await fetchComTimeout('/api/marcas', { method: 'GET', cache: 'no-store' }, 4000);
+      if (!resp.ok) return;
+      const dados = await resp.json();
+      const recebidas = Array.isArray(dados.marcas) ? dados.marcas : [];
+      if (recebidas.length > 0) {
+        integrarMarcasServidor(recebidas);
+      }
+    } catch (_) {
+      // Silencioso em modo offline
+    }
+  }
 
   function ligarAoMapaQuandoPronto(tentativas = 0) {
     const m = obterMapa();
@@ -1481,6 +1538,7 @@
       window.alternarModoCliqueEvento(false);
     });
     renderizarTudo();
+    sincronizarMarcasServidorAoArrancar();
   }
 
   function inicializar() {

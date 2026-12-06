@@ -49,6 +49,7 @@
     carregarPreferencias();
     configurarEventosUI();
     carregarWaypointsSalvosLocalStorage();
+    sincronizarMarcasServidorAoArrancarGps();
     iniciarLocalizacaoGps();
     iniciarBussola();
     solicitarWakeLock();
@@ -2071,6 +2072,23 @@
       atualizarListaWaypointsGaveta();
     }
   };
+
+  function sincronizarMarcasServidorAoArrancarGps() {
+    if (MODO_ESTATICO_WEB) return;
+    const orig = String(window.location.origin || '');
+    const ehLocalOuTunnel =
+      /^https?:\/\/(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.|127\.0\.0\.1|localhost)/i.test(orig) ||
+      /^https:\/\/[-a-z0-9.]+\.trycloudflare\.com$/i.test(orig);
+    if (!ehLocalOuTunnel) return;
+
+    fetch('/api/marcas', { method: 'GET', cache: 'no-store' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(dados => {
+        if (!dados || !Array.isArray(dados.marcas) || dados.marcas.length === 0) return;
+        window.sincronizarMarcasRecebidasGps(dados.marcas);
+      })
+      .catch(() => {});
+  }
 
   // ==========================================
   // GESTÃO DA GAVETA E LISTA DE WAYPOINTS
