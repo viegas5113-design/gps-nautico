@@ -4,9 +4,11 @@
  */
 (() => {
   const CHAVE_DIARIO = 'gps_nautico_diario_pesca_v1';
+  const CHAVE_DIARIO_REMOVIDOS = 'gps_nautico_diario_removidos_v1';
   const CHAVE_PASTA_EVENTOS = 'vigilante_pasta_eventos_v1';
   const RAIO_PROXIMIDADE_M = 250;
   const COOLDOWN_PROXIMIDADE_MS = 10 * 60 * 1000; // 10 min por pesqueiro
+  const INTERVALO_SYNC_SERVIDOR_MS = 15000;
 
   let registos = [];
   let filtroTexto = '';
@@ -14,6 +16,9 @@
   let idEdicao = null;
   let ultimoAvisoPorLocal = {}; // { chaveLocal: timestamp }
   let ultimaChaveProximidadeAtiva = null;
+  let syncServidorEmCurso = false;
+  let envioServidorEmCurso = false;
+  let envioServidorPendente = false;
 
   const ESPECIES_RAPIDAS = ['Lula', 'Choco', 'Pargo', 'Safia', 'Robalo', 'Polvo', 'Outros'];
   const ARTES_RAPIDAS = ['Toneiras/Palhaços', 'Rede de Emalhar', 'Cana/Chumbadinha', 'Palangre', 'Covos'];
@@ -78,6 +83,242 @@
     return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
+  function servidorDiarioDisponivel() {
+    const host = String(window.location.host || '').toLowerCase();
+    const hostname = String(window.location.hostname || '').toLowerCase();
+    return (
+      host === '127.0.0.1:8099' ||
+      host === 'localhost:8099' ||
+      host === '192.168.1.195:8099' ||
+      /^[-a-z0-9.]+\.trycloudflare\.com$/i.test(hostname)
+    );
+  }
+
+  function lerRemovidosLocais() {
+    try {
+      const bruto = localStorage.getItem(CHAVE_DIARIO_REMOVIDOS);
+      const parsed = bruto ? JSON.parse(bruto) : {};
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function guardarRemovidosLocais(mapa) {
+    try {
+      localStorage.setItem(CHAVE_DIARIO_REMOVIDOS, JSON.stringify(mapa || {}));
+    } catch (_) {}
+  }
+
+  async function enviarDiarioParaServidor() {
+    if (!servidorDiarioDisponivel()) return;
+    if (envioServidorEmCurso) {
+      envioServidorPendente = true;
+      return;
+    }
+    envioServidorEmCurso = true;
+    try {
+      const removidos = lerRemovidosLocais();
+      await fetch('/api/diario', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        cache: 'no-store',
+        body: JSON.stringify({ registos, removidos })
+      });
+    } catch (_) {
+      // Silencioso em modo offline
+    } finally {
+      envioServidorEmCurso = false;
+      if (envioServidorPendente) {
+        envioServidorPendente = false;
+        enviarDiarioParaServidor();
+      }
+    }
+  }
+
+  function obterBaseUrlApiDiario() {
+    if (servidorDiarioDisponivel()) return '';
+    try {
+      const guardado = String(localStorage.getItem('vigilante_sync_wifi_url_v1') || '').trim();
+      if (guardado) return guardado.replace(/\/+$/, '');
+    } catch (_) {}
+    return 'http://192.168.1.195:8099';
+  }
+
+  function atualizarStatusSyncWifiDiario(msg, tipo = 'info') {
+    const el = document.getElementById('syncWifiStatus');
+    if (!el) return;
+    el.textContent = msg;
+    el.style.color = tipo === 'ok' ? '#86efac' : tipo === 'aviso' ? '#fde047' : '#cbd5e1';
+  }
+
+  function integrarRespostaDiarioServidor(dados) {
+    const recebidos = Array.isArray(dados && dados.registos) ? dados.registos : [];
+    const remServidor = dados && dados.removidos && typeof dados.removidos === 'object' && !Array.isArray(dados.removidos)
+      ? dados.removidos
+      : {};
+
+    const remLocais = lerRemovidosLocais();
+    let remAlterou = false;
+    for (const [rid, ts] of Object.entries(remServidor)) {
+      const tsServ = Date.parse(String(ts || '')) || 0;
+      const tsLoc = Date.parse(String(remLocais[rid] || '')) || 0;
+      if (tsServ > tsLoc) {
+        remLocais[rid] = ts;
+        remAlterou = true;
+      }
+    }
+    if (remAlterou) guardarRemovidosLocais(remLocais);
+
+    const porId = new Map();
+    let alterou = false;
+    let novas = 0;
+    let atualizadas = 0;
+
+    for (const r of registos) {
+      if (!r || r.id === undefined || r.id === null) continue;
+      const rid = String(r.id);
+      const tsRem = Date.parse(String(remLocais[rid] || '')) || 0;
+      const tsReg = Date.parse(String(r.atualizadoEm || '')) || 0;
+      if (tsRem > 0 && tsRem >= tsReg) {
+        alterou = true;
+        continue;
+      }
+      porId.set(rid, r);
+    }
+
+    for (const r of recebidos) {
+      if (!r || r.id === undefined || r.id === null) continue;
+      const rid = String(r.id);
+      const tsNovo = Date.parse(String(r.atualizadoEm || '')) || 0;
+      const tsRem = Date.parse(String(remLocais[rid] || '')) || 0;
+      if (tsRem > 0 && tsRem >= tsNovo) continue;
+
+      const existente = porId.get(rid);
+      if (!existente) {
+        porId.set(rid, r);
+        novas += 1;
+        alterou = true;
+      } else {
+        const tsAnt = Date.parse(String(existente.atualizadoEm || '')) || 0;
+        if (tsNovo > tsAnt) {
+          porId.set(rid, r);
+          atualizadas += 1;
+          alterou = true;
+        }
+      }
+    }
+
+    if (alterou) {
+      registos = Array.from(porId.values()).sort((a, b) =>
+        `${b.data || ''} ${b.hora || ''}`.localeCompare(`${a.data || ''} ${a.hora || ''}`)
+      );
+      try {
+        localStorage.setItem(CHAVE_DIARIO, JSON.stringify(registos));
+      } catch (_) {}
+      renderizarTudo();
+    }
+
+    return { recebidosTotal: recebidos.length, novas, atualizadas, alterou };
+  }
+
+  async function verificarNovidadesServidor() {
+    if (!servidorDiarioDisponivel() || syncServidorEmCurso || envioServidorEmCurso) return;
+    syncServidorEmCurso = true;
+    try {
+      const resp = await fetch('/api/diario', { method: 'GET', cache: 'no-store' });
+      if (!resp.ok) return;
+      const dados = await resp.json();
+      integrarRespostaDiarioServidor(dados);
+    } catch (_) {
+      // Silencioso em modo offline
+    } finally {
+      syncServidorEmCurso = false;
+    }
+  }
+
+  async function enviarDiarioManual() {
+    const baseUrl = obterBaseUrlApiDiario();
+    const enviados = registos.length;
+    atualizarStatusSyncWifiDiario(`⏳ A enviar ${enviados} registo(s) do Diário...`);
+    try {
+      const resp = await fetch(`${baseUrl}/api/diario`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        cache: 'no-store',
+        body: JSON.stringify({ registos, removidos: lerRemovidosLocais() })
+      });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const dados = await resp.json();
+      const totalServidor = dados && dados.total !== undefined ? dados.total : enviados;
+      const msg = `📤 Diário enviado: ${enviados} registo(s) (${totalServidor} no servidor).`;
+      atualizarStatusSyncWifiDiario(msg, 'ok');
+      notificar(msg);
+      return { ok: true, enviados, totalServidor };
+    } catch (_) {
+      const msg = '📡 Sem ligação ao servidor para enviar o Diário.';
+      atualizarStatusSyncWifiDiario(msg, 'aviso');
+      notificar(msg);
+      return { ok: false, enviados: 0 };
+    }
+  }
+
+  async function receberDiarioManual() {
+    const baseUrl = obterBaseUrlApiDiario();
+    atualizarStatusSyncWifiDiario('⏳ A receber registos do Diário...');
+    try {
+      const resp = await fetch(`${baseUrl}/api/diario`, { method: 'GET', cache: 'no-store' });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const dados = await resp.json();
+      const res = integrarRespostaDiarioServidor(dados);
+      const msg = `📥 Diário recebido: ${res.recebidosTotal} registo(s) do servidor (${res.novas} novo(s), ${res.atualizadas} atualizado(s)).`;
+      atualizarStatusSyncWifiDiario(msg, 'ok');
+      notificar(msg);
+      return { ok: true, ...res };
+    } catch (_) {
+      const msg = '📡 Sem ligação ao servidor para receber o Diário.';
+      atualizarStatusSyncWifiDiario(msg, 'aviso');
+      notificar(msg);
+      return { ok: false, recebidosTotal: 0, novas: 0, atualizadas: 0 };
+    }
+  }
+
+  async function sincronizarDiarioManual() {
+    const baseUrl = obterBaseUrlApiDiario();
+    const enviados = registos.length;
+    atualizarStatusSyncWifiDiario(`⏳ A sincronizar Diário (${enviados} local(is))...`);
+    try {
+      const respPost = await fetch(`${baseUrl}/api/diario`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        cache: 'no-store',
+        body: JSON.stringify({ registos, removidos: lerRemovidosLocais() })
+      });
+      if (!respPost.ok) throw new Error(`HTTP ${respPost.status}`);
+
+      const respGet = await fetch(`${baseUrl}/api/diario`, { method: 'GET', cache: 'no-store' });
+      if (!respGet.ok) throw new Error(`HTTP ${respGet.status}`);
+      const dados = await respGet.json();
+      const res = integrarRespostaDiarioServidor(dados);
+
+      if (window.SyncGithubNautico && typeof window.SyncGithubNautico.sincronizarAgora === 'function') {
+        try {
+          await window.SyncGithubNautico.sincronizarAgora({ silencioso: true });
+        } catch (_) {}
+      }
+
+      const msg = `🔄 Diário sincronizado: ${enviados} enviado(s), ${res.recebidosTotal} recebido(s) (${registos.length} total).`;
+      atualizarStatusSyncWifiDiario(msg, 'ok');
+      notificar(msg);
+      return { ok: true, enviados, recebidos: res.recebidosTotal, total: registos.length };
+    } catch (_) {
+      const msg = '📡 Sem ligação ao servidor para sincronizar o Diário.';
+      atualizarStatusSyncWifiDiario(msg, 'aviso');
+      notificar(msg);
+      return { ok: false };
+    }
+  }
+
   function carregarRegistos() {
     try {
       const bruto = localStorage.getItem(CHAVE_DIARIO);
@@ -88,7 +329,7 @@
     }
   }
 
-  function guardarRegistos() {
+  function guardarRegistos(opcoes = {}) {
     try {
       localStorage.setItem(CHAVE_DIARIO, JSON.stringify(registos));
     } catch (e) {
@@ -99,6 +340,9 @@
     }
     if (window.SyncGithubNautico && typeof window.SyncGithubNautico.notificarPontoNovoLocal === 'function') {
       window.SyncGithubNautico.notificarPontoNovoLocal();
+    }
+    if (opcoes.sincronizarServidor !== false) {
+      enviarDiarioParaServidor();
     }
   }
 
@@ -451,6 +695,12 @@
       else registos.unshift(registo);
     } else {
       registos.unshift(registo);
+    }
+
+    const remLocais = lerRemovidosLocais();
+    if (remLocais[String(registo.id)]) {
+      delete remLocais[String(registo.id)];
+      guardarRemovidosLocais(remLocais);
     }
 
     registos.sort((a, b) => `${b.data} ${b.hora}`.localeCompare(`${a.data} ${a.hora}`));
@@ -888,6 +1138,11 @@
         <input type="file" id="inpImportarDiarioJson" accept=".json" style="display:none;">
       </div>
       <div class="diario-footer-pc">
+        <button type="button" id="btnEnviarDiarioManual" class="btn-pc-save">📤 Enviar Diário</button>
+        <button type="button" id="btnReceberDiarioManual" class="btn-pc-restore">📥 Receber Diário</button>
+        <button type="button" id="btnSincronizarDiarioManual" class="btn-pc-restore">🔄 Sincronizar Diário</button>
+      </div>
+      <div class="diario-footer-pc">
         <button type="button" id="btnBackupDiarioPc" class="btn-pc-save">☁️ Guardar Backup no PC</button>
         <button type="button" id="btnRestaurarDiarioPc" class="btn-pc-restore">📥 Restaurar do PC</button>
       </div>
@@ -981,6 +1236,9 @@
     document.getElementById('btnRestaurarDiarioPc').addEventListener('click', () => {
       if (window.BackupNautico) window.BackupNautico.restaurarManual();
     });
+    document.getElementById('btnEnviarDiarioManual').addEventListener('click', enviarDiarioManual);
+    document.getElementById('btnReceberDiarioManual').addEventListener('click', receberDiarioManual);
+    document.getElementById('btnSincronizarDiarioManual').addEventListener('click', sincronizarDiarioManual);
   }
 
   function alternarPainel(forcarEstado) {
@@ -1019,6 +1277,9 @@
   }
 
   function apagarRegisto(id) {
+    const remLocais = lerRemovidosLocais();
+    remLocais[String(id)] = new Date().toISOString();
+    guardarRemovidosLocais(remLocais);
     registos = registos.filter((r) => r.id !== id);
     guardarRegistos();
     renderizarTudo();
@@ -1067,6 +1328,10 @@
     ligarHookMapaWaypoints();
     setInterval(verificarProximidadeEmbarcacao, 5000);
     setTimeout(verificarProximidadeEmbarcacao, 2500);
+    if (servidorDiarioDisponivel()) {
+      setTimeout(verificarNovidadesServidor, 1500);
+      setInterval(verificarNovidadesServidor, INTERVALO_SYNC_SERVIDOR_MS);
+    }
   }
 
   window.DiarioPesca = {
@@ -1093,7 +1358,10 @@
     editarRegisto,
     apagarRegisto,
     exportarJson,
-    exportarCsv
+    exportarCsv,
+    enviarDiarioManual,
+    receberDiarioManual,
+    sincronizarDiarioManual
   };
 
   if (document.readyState === 'loading') {
