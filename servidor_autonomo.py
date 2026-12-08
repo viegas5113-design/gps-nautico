@@ -163,6 +163,7 @@ def _ordenar_registos_diario(registos):
 def ler_diario_unificado():
     ultima = None
     por_id = {}
+    removidos = {}
     for ficheiro in (FICHEIRO_DIARIO_SYNC, FICHEIRO_DIARIO_LOCAL):
         if not ficheiro.is_file():
             continue
@@ -171,6 +172,13 @@ def ler_diario_unificado():
             if isinstance(dados, dict):
                 ultima = ultima or dados.get("atualizado_em") or dados.get("ultima_atualizacao")
                 lista = dados.get("registos", [])
+                rem_ficheiro = dados.get("removidos", {})
+                if isinstance(rem_ficheiro, dict):
+                    for rid, ts in rem_ficheiro.items():
+                        rid_s = str(rid)
+                        ts_s = str(ts or "")
+                        if ts_s > str(removidos.get(rid_s) or ""):
+                            removidos[rid_s] = ts_s
             elif isinstance(dados, list):
                 lista = dados
             else:
@@ -189,10 +197,14 @@ def ler_diario_unificado():
                         por_id[rid] = item
         except Exception:
             pass
-    return {"ultima_atualizacao": ultima, "registos": _ordenar_registos_diario(list(por_id.values()))}
+    for rid, ts_rem in list(removidos.items()):
+        existente = por_id.get(rid)
+        if existente and ts_rem >= str(existente.get("atualizadoEm") or ""):
+            por_id.pop(rid, None)
+    return {"ultima_atualizacao": ultima, "registos": _ordenar_registos_diario(list(por_id.values())), "removidos": removidos}
 
 
-def gravar_diario_unificado(registos):
+def gravar_diario_unificado(registos, removidos=None):
     ordenadas = _ordenar_registos_diario([r for r in registos if isinstance(r, dict) and r.get("id") is not None])
     agora = datetime.now().isoformat(timespec="seconds")
     conteudo = {
@@ -200,6 +212,7 @@ def gravar_diario_unificado(registos):
         "atualizado_em": agora,
         "total": len(ordenadas),
         "registos": ordenadas,
+        "removidos": removidos if isinstance(removidos, dict) else {},
     }
     texto = json.dumps(conteudo, ensure_ascii=False, indent=2)
     for destino in (FICHEIRO_DIARIO_LOCAL, FICHEIRO_DIARIO_SYNC):
@@ -417,14 +430,31 @@ class ManipuladorGPS(SimpleHTTPRequestHandler):
             with LOCK_DIARIO:
                 atual = ler_diario_unificado()
                 por_id = {str(r["id"]): r for r in atual.get("registos", []) if isinstance(r, dict) and r.get("id") is not None}
+                removidos = dict(atual.get("removidos") or {})
+                rem_recebidos = payload.get("removidos", {}) if isinstance(payload, dict) else {}
+                if isinstance(rem_recebidos, dict):
+                    for rid, ts in rem_recebidos.items():
+                        rid_s = str(rid)
+                        ts_s = str(ts or datetime.now().isoformat(timespec="seconds"))
+                        if ts_s > str(removidos.get(rid_s) or ""):
+                            removidos[rid_s] = ts_s
                 for item in recebidas:
                     if not isinstance(item, dict) or item.get("id") is None:
                         continue
                     rid = str(item["id"])
+                    ts_item = str(item.get("atualizadoEm") or "")
+                    if rid in removidos and str(removidos[rid]) >= ts_item:
+                        continue
+                    if rid in removidos and ts_item > str(removidos[rid]):
+                        removidos.pop(rid, None)
                     existente = por_id.get(rid)
-                    if not existente or str(item.get("atualizadoEm") or "") >= str(existente.get("atualizadoEm") or ""):
+                    if not existente or ts_item >= str(existente.get("atualizadoEm") or ""):
                         por_id[rid] = item
-                guardado = gravar_diario_unificado(list(por_id.values()))
+                for rid, ts_rem in list(removidos.items()):
+                    existente = por_id.get(rid)
+                    if existente and str(ts_rem) >= str(existente.get("atualizadoEm") or ""):
+                        por_id.pop(rid, None)
+                guardado = gravar_diario_unificado(list(por_id.values()), removidos)
 
             self._enviar_json(200, {
                 "ok": True,
