@@ -349,9 +349,40 @@
   function obterPosicaoGpsAtual() {
     const est = window.__vigilanteEstadoGps;
     if (est && est.posicao && Number.isFinite(est.posicao.lat) && Number.isFinite(est.posicao.lon)) {
-      return { lat: est.posicao.lat, lon: est.posicao.lon };
+      return { lat: est.posicao.lat, lon: est.posicao.lon, origem: 'gps' };
+    }
+    if (est && est.mapa && typeof est.mapa.getCenter === 'function') {
+      const centro = est.mapa.getCenter();
+      if (centro && Number.isFinite(centro.lat) && Number.isFinite(centro.lng)) {
+        return { lat: centro.lat, lon: centro.lng, origem: 'mapa' };
+      }
     }
     return null;
+  }
+
+  function preencherProfundidadePorCoordenadas(lat, lon) {
+    const inpProf = document.getElementById('diarioInpProf');
+    if (!inpProf || !Number.isFinite(lat) || !Number.isFinite(lon)) return false;
+    if (typeof window.obterProfundidadeBatimetria === 'function') {
+      const bat = window.obterProfundidadeBatimetria(lat, lon);
+      if (bat && Number.isFinite(bat.metros)) {
+        inpProf.value = `${bat.metros} m`;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function preencherGpsEBatimetriaFormulario() {
+    const pos = obterPosicaoGpsAtual();
+    const inpLat = document.getElementById('diarioInpLat');
+    const inpLon = document.getElementById('diarioInpLon');
+    if (pos && inpLat && inpLon) {
+      inpLat.value = pos.lat.toFixed(5);
+      inpLon.value = pos.lon.toFixed(5);
+      preencherProfundidadePorCoordenadas(pos.lat, pos.lon);
+    }
+    return pos;
   }
 
   function obterPesqueirosDisponiveis() {
@@ -600,6 +631,9 @@
     document.getElementById('diarioInpQtd').value = registoExistente?.quantidade || '';
     document.getElementById('diarioInpArte').value = registoExistente?.arte || '';
     document.getElementById('diarioInpProf').value = registoExistente?.profundidade || '';
+    if (!registoExistente && pos) {
+      preencherProfundidadePorCoordenadas(pos.lat, pos.lon);
+    }
     document.getElementById('diarioInpQualidade').value = registoExistente?.qualidade || 'boa';
     document.getElementById('diarioInpLembrete').value = registoExistente?.lembrete || '';
     document.getElementById('diarioInpLembreteData').value = registoExistente?.lembreteData || '';
@@ -1040,6 +1074,9 @@
               <input type="number" step="0.00001" id="diarioInpLon" placeholder="-8.56800">
             </div>
           </div>
+          <div style="display:flex;align-items:center;justify-content:flex-end;margin-top:-2px;">
+            <button type="button" id="btnAtualizarGpsBatimetria" style="padding:6px 10px;border:1px solid #38bdf8;border-radius:7px;background:#0c4a6e;color:#e0f2fe;font-size:11.5px;font-weight:700;cursor:pointer;">📍 Atualizar GPS e Batimetria</button>
+          </div>
 
           <div>
             <label>Espécie / Captura</label>
@@ -1196,10 +1233,34 @@
     document.getElementById('diarioSelPesqueiro').addEventListener('change', (e) => {
       const opt = e.target.selectedOptions[0];
       if (!opt || !opt.value) return;
+      const lat = Number(opt.dataset.lat);
+      const lon = Number(opt.dataset.lon);
       document.getElementById('diarioInpPesqueiro').value = opt.dataset.nome || '';
-      document.getElementById('diarioInpLat').value = Number(opt.dataset.lat).toFixed(5);
-      document.getElementById('diarioInpLon').value = Number(opt.dataset.lon).toFixed(5);
+      document.getElementById('diarioInpLat').value = lat.toFixed(5);
+      document.getElementById('diarioInpLon').value = lon.toFixed(5);
+      if (!idEdicao) {
+        preencherProfundidadePorCoordenadas(lat, lon);
+      }
     });
+
+    const btnAtGpsBat = document.getElementById('btnAtualizarGpsBatimetria');
+    if (btnAtGpsBat) {
+      btnAtGpsBat.addEventListener('click', () => {
+        const pos = preencherGpsEBatimetriaFormulario();
+        const statusEl = document.getElementById('diarioMeteoAutoStatus');
+        if (statusEl) {
+          if (pos) {
+            const profVal = document.getElementById('diarioInpProf')?.value || '';
+            const origTxt = pos.origem === 'gps' ? 'GPS atual' : 'centro do mapa';
+            statusEl.textContent = profVal
+              ? `📍 Coordenadas (${origTxt}) e profundidade (${profVal}) atualizadas`
+              : `📍 Coordenadas atualizadas (${origTxt})`;
+          } else {
+            statusEl.textContent = '⚠️ Sem posição GPS ou mapa disponível';
+          }
+        }
+      });
+    }
 
     document.querySelectorAll('.diario-chip-esp').forEach((btn) => {
       btn.addEventListener('click', () => {

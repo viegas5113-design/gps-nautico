@@ -219,10 +219,12 @@
     isobatas.addTo(estado.mapa);
     grupoIsobatasPt.addTo(estado.mapa);
 
+    window.dadosBatimetriaPortugal = [];
     fetch('static/dados/batimetricas_portugal.geojson')
       .then(r => r.ok ? r.json() : null)
       .then(dados => {
         if (dados) {
+          window.dadosBatimetriaPortugal = dados.features || [];
           geojsonIsobatasPt.addData(dados);
         }
       })
@@ -817,6 +819,55 @@
       atualizarBatimetriaHud(bracas, metros);
     }
   }
+
+  function procurarFeatureBatimetricaMaisProxima(features, lat, lon, passo = 2) {
+    if (!Array.isArray(features) || features.length === 0) return null;
+    let menorDist = Infinity;
+    let melhorFeature = null;
+    for (let i = 0; i < features.length; i++) {
+      const feat = features[i];
+      const coords = feat.geometry && feat.geometry.coordinates;
+      if (!coords) continue;
+      for (let j = 0; j < coords.length; j += passo) {
+        const pt = coords[j];
+        const dLat = lat - pt[1];
+        const dLon = lon - pt[0];
+        const distSq = dLat * dLat + dLon * dLon;
+        if (distSq < menorDist) {
+          menorDist = distSq;
+          melhorFeature = feat;
+        }
+      }
+    }
+    return melhorFeature ? { feature: melhorFeature, distSq: menorDist } : null;
+  }
+
+  window.obterProfundidadeBatimetria = function(lat, lon) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+    const resLocal = procurarFeatureBatimetricaMaisProxima(window.dadosBatimetria, lat, lon, 2);
+    let escolhido = (resLocal && resLocal.distSq < 0.0004) ? resLocal.feature : null;
+    let fonte = 'curvas_5m';
+    if (!escolhido) {
+      const resPt = procurarFeatureBatimetricaMaisProxima(window.dadosBatimetriaPortugal, lat, lon, 2);
+      if (resPt && resPt.distSq < 0.0025) {
+        escolhido = resPt.feature;
+        fonte = 'batimetricas_pt';
+      } else if (resLocal && resLocal.distSq < 0.0025) {
+        escolhido = resLocal.feature;
+      }
+    }
+    if (!escolhido || !escolhido.properties) return null;
+    const p = escolhido.properties;
+    const rawM = p.prof_m != null ? Math.abs(Number(p.prof_m)) : (p.profundidade != null ? Math.abs(Number(p.profundidade)) : 0);
+    const metros = rawM > 0 ? rawM : (p.bracas ? Number(p.bracas) * 1.8288 : 0);
+    if (!Number.isFinite(metros) || metros <= 0) return null;
+    const bracas = p.bracas || Math.round(metros / 1.8288);
+    return {
+      metros: Number(metros.toFixed(1)),
+      bracas,
+      fonte
+    };
+  };
 
   // ==========================================
   // BÚSSOLA / ORIENTAÇÃO DO DISPOSITIVO
