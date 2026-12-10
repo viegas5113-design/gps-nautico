@@ -1,8 +1,32 @@
 {
   "versao": 1,
-  "atualizado_em": "2026-12-10T07:36:25",
-  "total": 14,
+  "atualizado_em": "2026-12-10T22:25:37.584Z",
+  "total": 15,
   "registos": [
+    {
+      "id": "diario_1796941534633_uqve4",
+      "data": "2026-12-10",
+      "hora": "18:07",
+      "faseLua": "Lua Nova",
+      "faseLuaEmoji": "🌑",
+      "pesqueiro": "MOb hotel 🏩 3805",
+      "lat": 37.09884,
+      "lon": -8.65025,
+      "especie": "Lula",
+      "quantidade": "5.5kg",
+      "arte": "Toneiras/Palhaços",
+      "mare": "Vazante",
+      "vento": "2.6 kt NW (Noroeste (Nortada))",
+      "estadoMar": "Chão",
+      "alturaVaga": "0.3 m (8.4s)",
+      "pressao": "1025 hPa (➡️ Estável)",
+      "profundidade": "18.3 m",
+      "tempAgua": "17.2 °C",
+      "qualidade": "boa",
+      "lembrete": "Lembrar-me",
+      "lembreteData": "",
+      "atualizadoEm": "2026-12-10T22:25:34.633Z"
+    },
     {
       "id": "diario_1796852010475_xf91f",
       "data": "2026-12-09",
@@ -339,6 +363,5 @@
       "lembreteData": "",
       "atualizadoEm": "2026-11-24T08:14:39.375Z"
     }
-  ],
-  "removidos": {}
+  ]
 }
