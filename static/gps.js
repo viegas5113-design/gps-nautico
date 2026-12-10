@@ -2748,4 +2748,83 @@
     } catch (_) {}
   }
 
+  // ==========================================
+  // CURSOR / MIRA DE CARTA (PLOTTER NÁUTICO)
+  // ==========================================
+  let cursorMapaAtivo = false;
+  let cursorEventosLigados = false;
+
+  function atualizarCursorMapaInfo() {
+    if (!cursorMapaAtivo || !estado.mapa) return;
+    const centro = estado.mapa.getCenter();
+    if (!centro) return;
+
+    const elCoords = document.getElementById('cursorMapaCoords');
+    const elDistRumo = document.getElementById('cursorMapaDistRumo');
+    const elProf = document.getElementById('cursorMapaProf');
+
+    if (elCoords) {
+      elCoords.textContent = formatarCoordenadaNautica(centro.lat, centro.lng);
+    }
+
+    if (elDistRumo) {
+      if (estado.posicao && Number.isFinite(estado.posicao.lat) && Number.isFinite(estado.posicao.lon)) {
+        const distM = calcularDistanciaMetros(estado.posicao.lat, estado.posicao.lon, centro.lat, centro.lng);
+        const distMn = distM / 1852.0;
+        const rumo = Math.round(calcularAzimute(estado.posicao.lat, estado.posicao.lon, centro.lat, centro.lng));
+        const distTxt = distM < 1000
+          ? `${Math.round(distM)} m (${distMn.toFixed(2)} mn)`
+          : `${distMn.toFixed(2)} mn`;
+        elDistRumo.textContent = `Dist: ${distTxt} · ${String(rumo).padStart(3, '0')}°`;
+      } else {
+        elDistRumo.textContent = 'Dist: -- · Rumo: ---°';
+      }
+    }
+
+    if (elProf) {
+      const bat = typeof window.obterProfundidadeBatimetria === 'function'
+        ? window.obterProfundidadeBatimetria(centro.lat, centro.lng)
+        : null;
+      elProf.textContent = bat && Number.isFinite(bat.metros)
+        ? `Sonda: ${bat.metros} m (${bat.bracas} br)`
+        : 'Sonda: --';
+    }
+  }
+
+  window.alternarCursorMapa = function alternarCursorMapa(forcarEstado) {
+    cursorMapaAtivo = typeof forcarEstado === 'boolean' ? forcarEstado : !cursorMapaAtivo;
+    const mira = document.getElementById('cursorMapaMira');
+    const card = document.getElementById('cursorMapaCard');
+    const btn = document.getElementById('btnCursorMapa');
+
+    if (mira) mira.style.display = cursorMapaAtivo ? 'block' : 'none';
+    if (card) card.style.display = cursorMapaAtivo ? 'flex' : 'none';
+    if (btn) btn.classList.toggle('ativo', cursorMapaAtivo);
+
+    if (cursorMapaAtivo && estado.mapa) {
+      if (!cursorEventosLigados) {
+        estado.mapa.on('move', atualizarCursorMapaInfo);
+        estado.mapa.on('zoomend', atualizarCursorMapaInfo);
+        cursorEventosLigados = true;
+      }
+      atualizarCursorMapaInfo();
+    }
+  };
+
+  window.marcarNoCursorMapa = function marcarNoCursorMapa() {
+    if (!estado.mapa) return;
+    const centro = estado.mapa.getCenter();
+    if (!centro) return;
+    if (typeof window.abrirModalNovaMarca === 'function') {
+      window.abrirModalNovaMarca(centro.lat, centro.lng, '', 'Cursor da Carta');
+      const bat = typeof window.obterProfundidadeBatimetria === 'function'
+        ? window.obterProfundidadeBatimetria(centro.lat, centro.lng)
+        : null;
+      const inpProf = document.getElementById('novaMarcaProfundidade');
+      if (inpProf && bat && Number.isFinite(bat.metros)) {
+        inpProf.value = String(bat.metros);
+      }
+    }
+  };
+
 })();

@@ -20,12 +20,38 @@
   <link rel="stylesheet" href="static/vendor/MarkerCluster.Default.css">
   
   <!-- Estilos Customizados do GPS Móvel -->
-  <link rel="stylesheet" href="static/gps.css?v=45">
+  <link rel="stylesheet" href="static/gps.css?v=47">
 </head>
 <body>
   <div id="app-container">
     <!-- MAPA LEAFLET -->
     <div id="mapa"></div>
+
+    <!-- MIRA / CURSOR DE CARTA FIXA NO CENTRO DO MAPA -->
+    <div id="cursorMapaMira" class="cursor-mapa-mira" style="display:none;" aria-hidden="true">
+      <svg viewBox="0 0 64 64" width="52" height="52">
+        <circle cx="32" cy="32" r="14" fill="none" stroke="#facc15" stroke-width="2" stroke-dasharray="4 3"/>
+        <line x1="32" y1="2" x2="32" y2="24" stroke="#facc15" stroke-width="2" stroke-linecap="round"/>
+        <line x1="32" y1="40" x2="32" y2="62" stroke="#facc15" stroke-width="2" stroke-linecap="round"/>
+        <line x1="2" y1="32" x2="24" y2="32" stroke="#facc15" stroke-width="2" stroke-linecap="round"/>
+        <line x1="40" y1="32" x2="62" y2="32" stroke="#facc15" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="32" cy="32" r="2.5" fill="#ef4444" stroke="#fff" stroke-width="1"/>
+      </svg>
+    </div>
+
+    <!-- CARTÃO DISCRETO DO CURSOR DE CARTA -->
+    <div id="cursorMapaCard" class="cursor-mapa-card" style="display:none;" role="region" aria-label="Informação do Cursor na Carta">
+      <div class="cursor-mapa-head">
+        <span>✛ Cursor da Carta</span>
+        <button type="button" class="cursor-mapa-fechar" onclick="window.alternarCursorMapa && window.alternarCursorMapa(false)" title="Fechar Cursor">✕</button>
+      </div>
+      <div id="cursorMapaCoords" class="cursor-mapa-coords">--° --.---' N | ---° --.---' W</div>
+      <div class="cursor-mapa-meta">
+        <span id="cursorMapaDistRumo">Dist: -- · Rumo: ---°</span>
+        <span id="cursorMapaProf">Sonda: --</span>
+      </div>
+      <button type="button" id="btnMarcarNoCursor" class="cursor-mapa-btn-marcar" onclick="window.marcarNoCursorMapa && window.marcarNoCursorMapa()">📍 Marcar no Cursor</button>
+    </div>
 
     <!-- BARRA COMPACTA DE NAVEGAÇÃO (TOPO) -->
     <header class="top-bar nav-compact-bar">
@@ -147,6 +173,10 @@
                 <button id="btnGravarTrilho" type="button" class="menu-item-btn" onclick="fecharMenuPrincipal()">
                   <span class="menu-item-ico">🔴</span>
                   <span class="menu-item-lbl">Gravar Rasto</span>
+                </button>
+                <button id="btnCursorMapa" type="button" class="menu-item-btn" onclick="fecharMenuPrincipal(); window.alternarCursorMapa && window.alternarCursorMapa()" title="Mostrar/esconder mira fixa no centro da carta para medir distância, rumo e profundidade">
+                  <span class="menu-item-ico">✛</span>
+                  <span class="menu-item-lbl">Cursor no Mapa</span>
                 </button>
                 <button id="btnMobEmergencia" type="button" class="menu-item-btn menu-item-mob" onclick="fecharMenuPrincipal(); window.marcarMobImediato && window.marcarMobImediato()" title="Emergência MOB (1 toque — grava imediatamente nas coordenadas atuais)">
                   <span class="menu-item-ico">🆘</span>
@@ -1028,17 +1058,17 @@
   <script src="static/vendor/leaflet.js"></script>
   <script src="static/vendor/leaflet.markercluster.js"></script>
   <script src="static/vendor/togeojson.umd.js"></script>
-  <script src="static/lmgv_core.js?v=45"></script>
-  <script src="static/gps.js?v=45"></script>
+  <script src="static/lmgv_core.js?v=47"></script>
+  <script src="static/gps.js?v=47"></script>
   <script src="static/gps_nmea_usb.js"></script>
-  <script src="static/pasta_eventos.js?v=45"></script>
+  <script src="static/pasta_eventos.js?v=47"></script>
   <script src="static/aorus.js"></script>
   <script src="static/meteorologia.js"></script>
-  <script src="static/diario_pesca.js?v=45"></script>
+  <script src="static/diario_pesca.js?v=47"></script>
   <script src="static/guia_montagens.js"></script>
   <script src="static/agente_pesca_ui.js"></script>
-  <script src="static/backup_nautico.js?v=45"></script>
-  <script src="static/sync_github.js?v=45"></script>
+  <script src="static/backup_nautico.js?v=47"></script>
+  <script src="static/sync_github.js?v=47"></script>
   <script>
     (function () {
       function fecharTodasCategoriasMenu() {
