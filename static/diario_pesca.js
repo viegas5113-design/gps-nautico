@@ -568,7 +568,20 @@
     });
   }
 
-  function preencherMeteoFormulario(dataStr, horaStr) {
+  function obterDataHoraLocalAtual() {
+    const agora = new Date();
+    const ano = agora.getFullYear();
+    const mes = String(agora.getMonth() + 1).padStart(2, '0');
+    const dia = String(agora.getDate()).padStart(2, '0');
+    const hh = String(agora.getHours()).padStart(2, '0');
+    const mm = String(agora.getMinutes()).padStart(2, '0');
+    return {
+      data: `${ano}-${mes}-${dia}`,
+      hora: `${hh}:${mm}`
+    };
+  }
+
+  function preencherMeteoFormulario(dataStr, horaStr, tentarAtualizarOnline = false) {
     const statusEl = document.getElementById('diarioMeteoAutoStatus');
     const api = window.MeteorologiaMaritima;
     if (!api) {
@@ -605,6 +618,15 @@
       }
     }
     atualizarEstadoBotoesRapidos();
+
+    if (tentarAtualizarOnline && navigator.onLine && typeof api.atualizar === 'function') {
+      api.atualizar(false).then(() => {
+        if (!formularioAberto || idEdicao) return;
+        const dAtual = document.getElementById('diarioInpData')?.value || dataStr;
+        const hAtual = document.getElementById('diarioInpHora')?.value || horaStr;
+        preencherMeteoFormulario(dAtual, hAtual, false);
+      }).catch(() => {});
+    }
   }
 
   function abrirFormularioNovo(registoExistente = null) {
@@ -615,9 +637,9 @@
     form.style.display = 'flex';
     preencherSelectPesqueiros();
 
-    const agora = new Date();
-    const dataDef = registoExistente?.data || agora.toISOString().slice(0, 10);
-    const horaDef = registoExistente?.hora || agora.toTimeString().slice(0, 5);
+    const dtLocal = obterDataHoraLocalAtual();
+    const dataDef = registoExistente?.data || dtLocal.data;
+    const horaDef = registoExistente?.hora || dtLocal.hora;
     const pos = obterPosicaoGpsAtual();
 
     document.getElementById('diarioInpData').value = dataDef;
@@ -648,7 +670,7 @@
       document.getElementById('diarioInpTempAgua').value = registoExistente.tempAgua || '';
       if (statusEl) statusEl.textContent = '✏️ A editar registo existente';
     } else {
-      preencherMeteoFormulario(dataDef, horaDef);
+      preencherMeteoFormulario(dataDef, horaDef, true);
     }
 
     atualizarEstadoBotoesRapidos();
@@ -1075,7 +1097,7 @@
             </div>
           </div>
           <div style="display:flex;align-items:center;justify-content:flex-end;margin-top:-2px;">
-            <button type="button" id="btnAtualizarGpsBatimetria" style="padding:6px 10px;border:1px solid #38bdf8;border-radius:7px;background:#0c4a6e;color:#e0f2fe;font-size:11.5px;font-weight:700;cursor:pointer;">📍 Atualizar GPS e Batimetria</button>
+            <button type="button" id="btnAtualizarGpsBatimetria" style="padding:6px 10px;border:1px solid #38bdf8;border-radius:7px;background:#0c4a6e;color:#e0f2fe;font-size:11.5px;font-weight:700;cursor:pointer;">📍 Atualizar GPS, Batimetria e Meteo</button>
           </div>
 
           <div>
@@ -1246,17 +1268,26 @@
     const btnAtGpsBat = document.getElementById('btnAtualizarGpsBatimetria');
     if (btnAtGpsBat) {
       btnAtGpsBat.addEventListener('click', () => {
+        const dtLocal = obterDataHoraLocalAtual();
+        const inpData = document.getElementById('diarioInpData');
+        const inpHora = document.getElementById('diarioInpHora');
+        if (inpData) inpData.value = dtLocal.data;
+        if (inpHora) inpHora.value = dtLocal.hora;
+
         const pos = preencherGpsEBatimetriaFormulario();
+        preencherMeteoFormulario(dtLocal.data, dtLocal.hora, true);
+        atualizarFaseLuaFormulario();
+
         const statusEl = document.getElementById('diarioMeteoAutoStatus');
         if (statusEl) {
           if (pos) {
             const profVal = document.getElementById('diarioInpProf')?.value || '';
             const origTxt = pos.origem === 'gps' ? 'GPS atual' : 'centro do mapa';
             statusEl.textContent = profVal
-              ? `📍 Coordenadas (${origTxt}) e profundidade (${profVal}) atualizadas`
-              : `📍 Coordenadas atualizadas (${origTxt})`;
+              ? `📍 Dados atualizados (${origTxt}, ${profVal} e Meteo/Maré)`
+              : `📍 Dados atualizados (${origTxt} e Meteo/Maré)`;
           } else {
-            statusEl.textContent = '⚠️ Sem posição GPS ou mapa disponível';
+            statusEl.textContent = '⚠️ Sem posição GPS ou mapa disponível (Meteo/Maré atualizados)';
           }
         }
       });
