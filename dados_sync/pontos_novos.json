@@ -1,7 +1,7 @@
 {
   "versao": 1,
-  "atualizado_em": "2026-12-04T15:24:27.851Z",
-  "total": 8,
+  "atualizado_em": "2026-12-17T16:29:33.787Z",
+  "total": 9,
   "pontos": [
     {
       "id": "mob_1795365120994",
@@ -15,7 +15,7 @@
       "nota": "",
       "manual": true,
       "origem": "Manual",
-      "criadoEmTs": 1796397867850,
+      "criadoEmTs": 1797524973786,
       "criado_em": "2026-11-22 16:32:01"
     },
     {
@@ -30,7 +30,7 @@
       "nota": "",
       "manual": true,
       "origem": "Manual",
-      "criadoEmTs": 1796397867850,
+      "criadoEmTs": 1797524973786,
       "criado_em": "2026-11-28 08:43:36"
     },
     {
@@ -45,7 +45,7 @@
       "nota": "",
       "manual": true,
       "origem": "Manual",
-      "criadoEmTs": 1796397867850,
+      "criadoEmTs": 1797524973786,
       "criado_em": "2026-11-28 11:07:54"
     },
     {
@@ -60,8 +60,23 @@
       "nota": "",
       "manual": true,
       "origem": "Manual",
-      "criadoEmTs": 1796397867850,
+      "criadoEmTs": 1797524973786,
       "criado_em": "2026-11-28 11:08:14"
+    },
+    {
+      "id": "mob_1797524970303",
+      "nome": "3807 - Marca (17/12/2026 16:29)",
+      "tipo": "geral",
+      "simbolo": "📍",
+      "cor": "#2563eb",
+      "lat": 37.0987,
+      "lon": -8.651317,
+      "ele": null,
+      "nota": "Marcado em 17/12/2026 16:29 (telemóvel)",
+      "manual": true,
+      "origem": "Manual",
+      "criadoEmTs": 1797524970303,
+      "criado_em": "2026-12-17 16:29:30"
     },
     {
       "id": "wpt_1795863521447_3425",
