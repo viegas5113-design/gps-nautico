@@ -105,6 +105,50 @@
   // ==========================================
   // NÍVEL 2: MOTOR LOCAL OFFLINE (NO MAR)
   // ==========================================
+  function extrairPesoKg(quantidade) {
+    const txt = String(quantidade || '').trim().toLowerCase();
+    if (!txt) return null;
+    if (/^(0|nada|grade|zero|sem captura)$/i.test(txt)) return 0;
+
+    let soma = 0;
+    let encontrou = false;
+
+    const matchesKg = [...txt.matchAll(/(\d+(?:[.,]\d+)?)\s*(?:kg|kilos?|quilos?)\b/gi)];
+    for (const m of matchesKg) {
+      const val = parseFloat(m[1].replace(',', '.'));
+      if (Number.isFinite(val)) {
+        soma += val;
+        encontrou = true;
+      }
+    }
+
+    const matchesG = [...txt.matchAll(/(\d+(?:[.,]\d+)?)\s*(?:g|gr|gramas?)\b/gi)];
+    for (const m of matchesG) {
+      const raw = m[1].replace(',', '.');
+      const val = parseFloat(raw);
+      if (Number.isFinite(val)) {
+        // Ex.: "0.900g" significa 0.900 kg (900 g) e não 0.0009 kg
+        soma += (raw.includes('.') && val < 10) ? val : (val / 1000);
+        encontrou = true;
+      }
+    }
+
+    return encontrou ? soma : null;
+  }
+
+  function formatarKg(valor) {
+    if (!Number.isFinite(valor)) return '-';
+    return `${valor.toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1')} kg`;
+  }
+
+  function formatarMesEpoca(anoMes) {
+    const meses = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+    const [ano, mes] = String(anoMes || '').split('-');
+    const idx = Number(mes) - 1;
+    if (ano && idx >= 0 && idx < 12) return `${meses[idx]}/${ano}`;
+    return anoMes || 'Sem data';
+  }
+
   function analisarDiarioOffline(pergunta, ctx, registos) {
     const q = (pergunta || '').toLowerCase();
     const hoje = new Date();
@@ -211,17 +255,151 @@
     }
 
     if (q.includes('analisa') || q.includes('padr') || q.includes('resum')) {
+      let totalKg = 0;
+      let totalComPeso = 0;
+      let recorde = null;
+
+      const porPesqueiro = {};
+      const porMare = {};
+      const porLua = {};
+      const porMes = {};
+
+      const acumularGrupo = (mapa, chave, peso, extra = {}) => {
+        if (!mapa[chave]) {
+          mapa[chave] = { nome: extra.nome || chave, saidas: 0, comPeso: 0, totalKg: 0, boas: 0 };
+        }
+        const g = mapa[chave];
+        g.saidas += 1;
+        if (extra.boa) g.boas += 1;
+        if (peso !== null) {
+          g.comPeso += 1;
+          g.totalKg += peso;
+        }
+      };
+
+      candidatos.forEach((r) => {
+        const peso = extrairPesoKg(r.quantidade);
+        if (peso !== null) {
+          totalKg += peso;
+          totalComPeso += 1;
+          if (!recorde || peso > recorde.peso) {
+            recorde = { peso, data: r.data || '-', local: r.pesqueiro || 'Sem nome' };
+          }
+        }
+
+        const nomePesq = (r.pesqueiro || 'Sem nome').trim();
+        acumularGrupo(porPesqueiro, nomePesq.toLowerCase(), peso, { nome: nomePesq, boa: r.qualidade === 'boa' });
+
+        if (r.mare) {
+          acumularGrupo(porMare, r.mare.trim().toLowerCase(), peso, { nome: r.mare.trim() });
+        }
+        if (r.faseLua) {
+          acumularGrupo(porLua, r.faseLua.trim(), peso, { nome: r.faseLua.trim() });
+        }
+        const anoMes = String(r.data || '').slice(0, 7);
+        if (/^\d{4}-\d{2}$/.test(anoMes)) {
+          acumularGrupo(porMes, anoMes, peso, { nome: formatarMesEpoca(anoMes) });
+        }
+      });
+
+      const mediaGeralKg = totalComPeso > 0 ? totalKg / totalComPeso : null;
+      const notaPeso = totalComPeso > 0 && totalComPeso < candidatos.length
+        ? ` (em ${totalComPeso}/${candidatos.length} com peso)`
+        : '';
+
+      const recordeTxt = recorde && recorde.peso > 0
+        ? `${formatarKg(recorde.peso)} — ${recorde.data} · **${recorde.local}**`
+        : 'Sem peso em kg registado';
+
+      // Top 3 Pesqueiros distintos (agrupados, sem repetir a mesma marca)
+      const topPesqueiros = Object.values(porPesqueiro)
+        .sort((a, b) => (b.totalKg - a.totalKg) || ((b.comPeso ? b.totalKg / b.comPeso : 0) - (a.comPeso ? a.totalKg / a.comPeso : 0)) || (b.saidas - a.saidas) || (b.boas - a.boas))
+        .slice(0, 3);
+
+      const linhasTopPesqueiros = topPesqueiros.map((p, i) => {
+        const pesoInfo = p.comPeso > 0
+          ? `Total: ${formatarKg(p.totalKg)} · Média: ${formatarKg(p.totalKg / p.comPeso)}/saída`
+          : 'Sem peso em kg';
+        return `${i + 1}. **${p.nome}** — ${p.saidas} ${p.saidas === 1 ? 'saída' : 'saídas'} · ${pesoInfo}`;
+      }).join('\n');
+
+      // Maré: Vazante vs Enchente (e Estofo se existir)
+      const formatarGrupoMedia = (g) => {
+        if (!g) return 'Sem registos';
+        return g.comPeso > 0
+          ? `${formatarKg(g.totalKg / g.comPeso)}/saída (${g.saidas}x)`
+          : `${g.saidas}x (sem kg)`;
+      };
+      const resumoMare = [
+        `Vazante: ${formatarGrupoMedia(porMare.vazante)}`,
+        `Enchente: ${formatarGrupoMedia(porMare.enchente)}`,
+        ...(porMare.estofo ? [`Estofo: ${formatarGrupoMedia(porMare.estofo)}`] : [])
+      ].join(' | ');
+
+      // Fase da Lua
+      const listaLua = Object.values(porLua)
+        .sort((a, b) => ((b.comPeso ? b.totalKg / b.comPeso : -1) - (a.comPeso ? a.totalKg / a.comPeso : -1)) || (b.saidas - a.saidas));
+      const resumoLua = listaLua.length
+        ? listaLua.map((l) => `${l.nome}: ${formatarGrupoMedia(l)}`).join(' | ')
+        : 'Sem registos';
+
+      // Comparação por Mês/Época (ordenado do mais recente para o mais antigo)
+      const listaMeses = Object.entries(porMes)
+        .sort((a, b) => b[0].localeCompare(a[0]))
+        .slice(0, 6);
+      const resumoMeses = listaMeses.length
+        ? listaMeses.map(([, m]) => {
+            const det = m.comPeso > 0
+              ? `${formatarKg(m.totalKg)} (${m.saidas}x, média ${formatarKg(m.totalKg / m.comPeso)})`
+              : `${m.saidas}x (sem kg)`;
+            return `${m.nome}: ${det}`;
+          }).join(' | ')
+        : 'Sem datas registadas';
+
+      // Tendência das últimas 3 a 5 saídas com peso (ordenadas cronologicamente)
+      const ultimasComPeso = candidatos
+        .map((r) => ({
+          chaveData: `${r.data || ''} ${r.hora || '00:00'}`,
+          peso: extrairPesoKg(r.quantidade)
+        }))
+        .filter((x) => x.peso !== null)
+        .sort((a, b) => a.chaveData.localeCompare(b.chaveData))
+        .slice(-5);
+
+      let tendenciaTxt = 'Dados insuficientes (mín. 3 saídas com peso em kg).';
+      if (ultimasComPeso.length >= 3) {
+        const meio = Math.floor(ultimasComPeso.length / 2);
+        const antes = ultimasComPeso.slice(0, meio);
+        const recente = ultimasComPeso.slice(meio);
+        const mediaAntes = antes.reduce((s, x) => s + x.peso, 0) / antes.length;
+        const mediaRecente = recente.reduce((s, x) => s + x.peso, 0) / recente.length;
+
+        let estadoTendencia = '➡️ Estável';
+        if (mediaAntes === 0 && mediaRecente > 0) {
+          estadoTendencia = '📈 A subir';
+        } else if (mediaAntes > 0) {
+          const diff = (mediaRecente - mediaAntes) / mediaAntes;
+          if (diff > 0.1) estadoTendencia = '📈 A subir';
+          else if (diff < -0.1) estadoTendencia = '📉 A baixar';
+        }
+        const seq = ultimasComPeso.map((x) => formatarKg(x.peso)).join(' → ');
+        tendenciaTxt = `${estadoTendencia} (últimas ${ultimasComPeso.length} saídas: ${seq})`;
+      }
+
       return (
         `📊 **Análise Offline do Diário** (${candidatos.length} registos${especiePedida ? ` de ${especiePedida}` : ''})\n\n` +
-        `• **Espécie mais frequente:** ${topEsp ? `${topEsp[0]} (${topEsp[1]}x)` : '-'}\n` +
-        `• **Arte mais produtiva:** ${topArte ? `${topArte[0]} (${topArte[1]}x)` : '-'}\n` +
-        `• **Maré dominante:** ${topMare ? `${topMare[0]} (${topMare[1]}x)` : '-'}\n` +
-        `• **Fase lunar com mais registos:** ${topLua ? `${topLua[0]} (${topLua[1]}x)` : '-'}\n\n` +
-        `**Top 3 Pesqueiros:**\n` +
-        pontuados
-          .slice(0, 3)
-          .map((p, i) => `${i + 1}. **${p.r.pesqueiro}** — ${p.r.especie} (${p.r.quantidade || '-'}) · ${p.r.arte || '-'} [${p.motivos.join(', ') || p.r.data}]`)
-          .join('\n')
+        `**1. Totais & Recorde:**\n` +
+        `• **Total pescado:** ${totalComPeso > 0 ? formatarKg(totalKg) : '0 kg (sem pesos em kg)'}${notaPeso}\n` +
+        `• **Média por saída:** ${mediaGeralKg !== null ? formatarKg(mediaGeralKg) : '-'}\n` +
+        `• **Maior recorde:** ${recordeTxt}\n` +
+        `• **Espécie / Arte principal:** ${topEsp ? `${topEsp[0]} (${topEsp[1]}x)` : '-'} · ${topArte ? `${topArte[0]} (${topArte[1]}x)` : '-'}\n\n` +
+        `**2. Top 3 Pesqueiros (agrupado):**\n${linhasTopPesqueiros || '• Sem dados'}\n\n` +
+        `**3. Média por Maré & Fase da Lua:**\n` +
+        `• **Maré (Vazante vs. Enchente):** ${resumoMare}\n` +
+        `• **Fase da Lua:** ${resumoLua}\n\n` +
+        `**4. Mês/Época & Tendência:**\n` +
+        `• **Por Mês/Época:** ${resumoMeses}\n` +
+        `• **Tendência:** ${tendenciaTxt}`
       );
     }
 

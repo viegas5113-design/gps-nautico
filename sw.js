@@ -1,7 +1,7 @@
 // Service Worker Offline-First para o GPS Náutico Independente
 // Funciona 100% no telemóvel mesmo com o computador desligado e sem internet no mar.
 
-const CACHE_NAME = 'gps-nautico-offline-v47';
+const CACHE_NAME = 'gps-nautico-offline-v48';
 const TILE_CACHE_NAME = 'gps-nautico-tiles-v1';
 
 const RECURSOS_ESSENCIAIS = [
@@ -18,7 +18,7 @@ const RECURSOS_ESSENCIAIS = [
   './static/dados/batimetricas_portugal.geojson',
   './static/diario_pesca.js?v=47',
   './static/guia_montagens.js',
-  './static/agente_pesca_ui.js',
+  './static/agente_pesca_ui.js?v=48',
   './static/backup_nautico.js?v=47',
   './static/sync_github.js?v=47',
   './static/avatar.jpg',
