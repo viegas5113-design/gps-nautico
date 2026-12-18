@@ -26,27 +26,38 @@
   const PALHACOS_CORES_RAPIDAS = [
     {
       valor: 'Verde',
-      cor1: '#10b981',
-      cor2: '#10b981',
+      cor: '#10b981',
       borda: '#34d399',
       fundo: 'rgba(16,185,129,0.28)',
       texto: '#ecfdf5'
     },
     {
       valor: 'Azul',
-      cor1: '#2563eb',
-      cor2: '#2563eb',
+      cor: '#2563eb',
       borda: '#60a5fa',
       fundo: 'rgba(37,99,235,0.32)',
       texto: '#eff6ff'
     },
     {
-      valor: 'Verde e Azul',
-      cor1: '#10b981',
-      cor2: '#2563eb',
-      borda: '#38bdf8',
-      fundo: 'linear-gradient(90deg, rgba(16,185,129,0.28) 0%, rgba(37,99,235,0.32) 100%)',
-      texto: '#ecfeff'
+      valor: 'Rosa',
+      cor: '#ec4899',
+      borda: '#f472b6',
+      fundo: 'rgba(236,72,153,0.28)',
+      texto: '#fdf2f8'
+    },
+    {
+      valor: 'Laranja',
+      cor: '#f97316',
+      borda: '#fb923c',
+      fundo: 'rgba(249,115,22,0.28)',
+      texto: '#fff7ed'
+    },
+    {
+      valor: 'Amarelo',
+      cor: '#eab308',
+      borda: '#facc15',
+      fundo: 'rgba(234,179,8,0.28)',
+      texto: '#fefce8'
     }
   ];
   const MARES_RAPIDAS = ['Enchente', 'Vazante', 'Estofo'];
@@ -730,9 +741,12 @@
       btn.classList.toggle('ativo', ativo);
       btn.style.boxShadow = ativo ? '0 0 0 2px #fbbf24' : '';
     });
-    const palhacoVal = (document.getElementById('diarioInpPalhaco')?.value || '').trim().toLowerCase();
+    const palhacoLista = (document.getElementById('diarioInpPalhaco')?.value || '')
+      .split(/\s*,\s*|\s+e\s+/i)
+      .map((c) => c.trim().toLowerCase())
+      .filter(Boolean);
     document.querySelectorAll('.diario-chip-palhaco').forEach((btn) => {
-      const ativo = btn.dataset.val.toLowerCase() === palhacoVal;
+      const ativo = palhacoLista.includes(btn.dataset.val.toLowerCase());
       btn.classList.toggle('ativo', ativo);
       btn.style.boxShadow = ativo ? '0 0 0 2px #fbbf24' : '';
     });
@@ -838,30 +852,18 @@
     }
 
     const obterEstiloCorPalhaco = (corStr) => {
-      const txt = String(corStr || '').toLowerCase();
+      const txt = String(corStr || '').trim().toLowerCase();
       if (!txt) return null;
-      if (txt.includes('verde') && txt.includes('azul')) {
-        return { label: corStr, borda: '#38bdf8', cor1: '#10b981', cor2: '#2563eb' };
-      }
-      if (txt.includes('verde')) {
-        return { label: corStr, borda: '#10b981', cor1: '#10b981', cor2: '#10b981' };
-      }
-      if (txt.includes('azul')) {
-        return { label: corStr, borda: '#3b82f6', cor1: '#2563eb', cor2: '#2563eb' };
-      }
-      if (txt.includes('rosa')) {
-        return { label: corStr, borda: '#ec4899', cor1: '#ec4899', cor2: '#ec4899' };
-      }
-      if (txt.includes('laranja')) {
-        return { label: corStr, borda: '#f97316', cor1: '#f97316', cor2: '#f97316' };
-      }
-      if (txt.includes('vermelh')) {
-        return { label: corStr, borda: '#ef4444', cor1: '#ef4444', cor2: '#ef4444' };
-      }
-      if (txt.includes('branc')) {
-        return { label: corStr, borda: '#cbd5e1', cor1: '#ffffff', cor2: '#ffffff' };
-      }
-      return { label: corStr, borda: '#a855f7', cor1: '#a855f7', cor2: '#a855f7' };
+      if (txt.includes('verde')) return { label: corStr.trim(), borda: '#10b981', cor: '#10b981' };
+      if (txt.includes('azul')) return { label: corStr.trim(), borda: '#3b82f6', cor: '#2563eb' };
+      if (txt.includes('rosa')) return { label: corStr.trim(), borda: '#ec4899', cor: '#ec4899' };
+      if (txt.includes('laranja')) return { label: corStr.trim(), borda: '#f97316', cor: '#f97316' };
+      if (txt.includes('amarel')) return { label: corStr.trim(), borda: '#eab308', cor: '#eab308' };
+      if (txt.includes('rox')) return { label: corStr.trim(), borda: '#a855f7', cor: '#a855f7' };
+      if (txt.includes('fosfor')) return { label: corStr.trim(), borda: '#a3e635', cor: '#a3e635' };
+      if (txt.includes('vermelh')) return { label: corStr.trim(), borda: '#ef4444', cor: '#ef4444' };
+      if (txt.includes('branc')) return { label: corStr.trim(), borda: '#cbd5e1', cor: '#ffffff' };
+      return { label: corStr.trim(), borda: '#94a3b8', cor: '#94a3b8' };
     };
 
     listaEl.innerHTML = filtrados
@@ -871,20 +873,23 @@
         const arteLower = String(r.arte || '').toLowerCase();
         let palhacoEfetivo = (r.palhacoCor || '').trim();
         if (!palhacoEfetivo && (arteLower.includes('palhaç') || arteLower.includes('palhac'))) {
-          if (arteLower.includes('verde') && arteLower.includes('azul')) palhacoEfetivo = 'Verde e Azul';
+          if (arteLower.includes('verde') && arteLower.includes('azul')) palhacoEfetivo = 'Verde, Azul';
           else if (arteLower.includes('verde')) palhacoEfetivo = 'Verde';
           else if (arteLower.includes('azul')) palhacoEfetivo = 'Azul';
         }
-        const estiloPalhaco = obterEstiloCorPalhaco(palhacoEfetivo);
-        const mostrarConjunto = Boolean(palhacoEfetivo || (r.toneiraBase && (arteLower.includes('toneir') || arteLower.includes('palhaç') || arteLower.includes('palhac'))));
+        const coresLista = palhacoEfetivo
+          ? palhacoEfetivo.split(/\s*,\s*|\s+e\s+/i).map((c) => c.trim()).filter(Boolean)
+          : [];
+        const estilosCores = coresLista.map(obterEstiloCorPalhaco).filter(Boolean);
+        const mostrarConjunto = Boolean(estilosCores.length || (r.toneiraBase && (arteLower.includes('toneir') || arteLower.includes('palhaç') || arteLower.includes('palhac'))));
         const toneiraTxt = (r.toneiraBase || TONEIRA_BASE_PADRAO).trim();
         const toneiraTagHtml = mostrarConjunto
           ? `<span style="display:inline-flex;align-items:center;gap:4px;padding:1px 6px;border-radius:999px;background:rgba(15,23,42,0.75);border:1px solid #f87171;font-size:10.5px;font-weight:700;color:#fff1f2;"><span style="display:inline-flex;width:14px;height:8px;border-radius:2px;overflow:hidden;border:1px solid rgba(255,255,255,0.4);"><span style="flex:1;background:#ffffff;"></span><span style="flex:1;background:#dc2626;"></span></span>Toneira: ${escaparHtml(toneiraTxt)}</span>`
           : '';
-        const palhacoTagHtml = estiloPalhaco
-          ? `<span style="display:inline-flex;align-items:center;gap:4px;padding:1px 6px;border-radius:999px;background:rgba(15,23,42,0.75);border:1px solid ${estiloPalhaco.borda};font-size:10.5px;font-weight:700;color:#f8fafc;"><span style="display:inline-flex;width:14px;height:8px;border-radius:2px;overflow:hidden;border:1px solid rgba(255,255,255,0.4);"><span style="flex:1;background:${estiloPalhaco.cor1};"></span><span style="flex:1;background:${estiloPalhaco.cor2};"></span></span>Palhaço: ${escaparHtml(estiloPalhaco.label)}</span>`
-          : '';
-        const bordaCard = estiloPalhaco ? estiloPalhaco.borda : (mostrarConjunto ? '#f87171' : '');
+        const palhacosTagsHtml = estilosCores
+          .map((est) => `<span style="display:inline-flex;align-items:center;gap:4px;padding:1px 6px;border-radius:999px;background:rgba(15,23,42,0.75);border:1px solid ${est.borda};font-size:10.5px;font-weight:700;color:#f8fafc;"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${est.cor};border:1px solid rgba(255,255,255,0.45);"></span>Palhaço: ${escaparHtml(est.label)}</span>`)
+          .join('');
+        const bordaCard = estilosCores[0] ? estilosCores[0].borda : (mostrarConjunto ? '#f87171' : '');
         return `
           <div class="diario-card-reg"${bordaCard ? ` style="border-left:4px solid ${bordaCard};"` : ''}>
             <div class="diario-card-head">
@@ -899,7 +904,7 @@
             </div>
             <div class="diario-card-detalhes">
               ${toneiraTagHtml}
-              ${palhacoTagHtml}
+              ${palhacosTagsHtml}
               ${r.arte ? `<span>🎣 ${escaparHtml(r.arte)}</span>` : ''}
               ${r.mare ? `<span>🌊 ${escaparHtml(r.mare)}</span>` : ''}
               ${r.vento ? `<span>💨 ${escaparHtml(r.vento)}</span>` : ''}
@@ -1223,11 +1228,11 @@
               <input type="text" id="diarioInpToneira" value="${TONEIRA_BASE_PADRAO}" placeholder="Toneira base (ex: Branca e Vermelha)">
             </div>
             <div>
-              <div style="font-size:11px;color:#cbd5e1;margin-bottom:3px;">Palhaço (por cima):</div>
+              <div style="font-size:11px;color:#cbd5e1;margin-bottom:3px;">Palhaço(s) (por cima — podes escolher vários):</div>
               <div class="diario-chips" style="margin-bottom:4px;">
-                ${PALHACOS_CORES_RAPIDAS.map((c) => `<button type="button" class="diario-chip diario-chip-palhaco" data-val="${c.valor}" style="display:inline-flex;align-items:center;gap:5px;background:${c.fundo};border:1.5px solid ${c.borda};color:${c.texto};"><span style="display:inline-flex;width:16px;height:9px;border-radius:2px;overflow:hidden;border:1px solid rgba(255,255,255,0.45);"><span style="flex:1;background:${c.cor1};"></span><span style="flex:1;background:${c.cor2};"></span></span>${c.valor}</button>`).join('')}
+                ${PALHACOS_CORES_RAPIDAS.map((c) => `<button type="button" class="diario-chip diario-chip-palhaco" data-val="${c.valor}" style="display:inline-flex;align-items:center;gap:5px;background:${c.fundo};border:1.5px solid ${c.borda};color:${c.texto};"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${c.cor};border:1px solid rgba(255,255,255,0.5);"></span>${c.valor}</button>`).join('')}
               </div>
-              <input type="text" id="diarioInpPalhaco" placeholder="Outra cor do palhaço (ex: Rosa, Laranja)...">
+              <input type="text" id="diarioInpPalhaco" placeholder="Outras cores separadas por vírgula (ex: Roxo, Branco, Fosforescente)...">
             </div>
           </div>
 
@@ -1427,9 +1432,22 @@
     document.querySelectorAll('.diario-chip-palhaco').forEach((btn) => {
       btn.addEventListener('click', () => {
         const inpPal = document.getElementById('diarioInpPalhaco');
-        if (inpPal) inpPal.value = btn.dataset.val;
+        if (inpPal) {
+          const valBtn = btn.dataset.val;
+          const atuais = inpPal.value
+            .split(/\s*,\s*|\s+e\s+/i)
+            .map((c) => c.trim())
+            .filter(Boolean);
+          const idx = atuais.findIndex((c) => c.toLowerCase() === valBtn.toLowerCase());
+          if (idx >= 0) {
+            atuais.splice(idx, 1);
+          } else {
+            atuais.push(valBtn);
+          }
+          inpPal.value = atuais.join(', ');
+        }
         const inpArte = document.getElementById('diarioInpArte');
-        if (inpArte && !inpArte.value.trim()) inpArte.value = 'Toneiras/Palhaços';
+        if (inpArte && !inpArte.value.trim() && inpPal?.value.trim()) inpArte.value = 'Toneiras/Palhaços';
         atualizarEstadoBotoesRapidos();
       });
     });

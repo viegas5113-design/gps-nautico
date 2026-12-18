@@ -264,6 +264,8 @@
       const porLua = {};
       const porMes = {};
       const porPalhaco = {};
+      const porCorMare = {};
+      const porCorLua = {};
 
       const acumularGrupo = (mapa, chave, peso, extra = {}) => {
         if (!mapa[chave]) {
@@ -281,22 +283,36 @@
         }
       };
 
-      const normalizarPalhaco = (r) => {
-        let cor = String(r.palhacoCor || '').trim();
-        if (!cor) {
+      const extrairCoresPalhaco = (r) => {
+        let bruto = String(r.palhacoCor || '').trim();
+        if (!bruto) {
           const arteLower = String(r.arte || '').toLowerCase();
           if (arteLower.includes('palhaç') || arteLower.includes('palhac')) {
-            if (arteLower.includes('verde') && arteLower.includes('azul')) cor = 'Verde e Azul';
-            else if (arteLower.includes('verde')) cor = 'Verde';
-            else if (arteLower.includes('azul')) cor = 'Azul';
+            const achadas = [];
+            if (arteLower.includes('verde')) achadas.push('Verde');
+            if (arteLower.includes('azul')) achadas.push('Azul');
+            if (arteLower.includes('rosa')) achadas.push('Rosa');
+            if (arteLower.includes('laranja')) achadas.push('Laranja');
+            if (arteLower.includes('amarel')) achadas.push('Amarelo');
+            bruto = achadas.join(', ');
           }
         }
-        if (!cor) return { chave: '__outras__', nome: 'Outras / Sem cor registada', temCor: false };
-        const low = cor.toLowerCase();
-        if ((low.includes('verde') && low.includes('azul'))) return { chave: 'verde e azul', nome: 'Verde e Azul', temCor: true };
-        if (low === 'verde') return { chave: 'verde', nome: 'Verde', temCor: true };
-        if (low === 'azul') return { chave: 'azul', nome: 'Azul', temCor: true };
-        return { chave: low, nome: cor.charAt(0).toUpperCase() + cor.slice(1), temCor: true };
+        if (!bruto) return [{ chave: '__outras__', nome: 'Outras / Sem cor registada', temCor: false }];
+
+        const partes = bruto
+          .split(/\s*,\s*|\s+e\s+/i)
+          .map((p) => p.trim())
+          .filter(Boolean);
+
+        if (!partes.length) return [{ chave: '__outras__', nome: 'Outras / Sem cor registada', temCor: false }];
+
+        const unicas = new Map();
+        partes.forEach((p) => {
+          const low = p.toLowerCase();
+          const nome = p.charAt(0).toUpperCase() + p.slice(1);
+          if (!unicas.has(low)) unicas.set(low, { chave: low, nome, temCor: true });
+        });
+        return Array.from(unicas.values());
       };
 
       candidatos.forEach((r) => {
@@ -322,9 +338,21 @@
         if (/^\d{4}-\d{2}$/.test(anoMes)) {
           acumularGrupo(porMes, anoMes, peso, { nome: formatarMesEpoca(anoMes) });
         }
-        const pal = normalizarPalhaco(r);
-        const toneiraUsada = (r.toneiraBase || '').trim() || (pal.temCor ? 'Branca e Vermelha' : '');
-        acumularGrupo(porPalhaco, pal.chave, peso, { nome: pal.nome, toneira: toneiraUsada });
+        const coresPal = extrairCoresPalhaco(r);
+        coresPal.forEach((pal) => {
+          const toneiraUsada = (r.toneiraBase || '').trim() || (pal.temCor ? 'Branca e Vermelha' : '');
+          acumularGrupo(porPalhaco, pal.chave, peso, { nome: pal.nome, toneira: toneiraUsada });
+          if (pal.temCor && r.mare) {
+            const mKey = r.mare.trim().toLowerCase();
+            if (!porCorMare[mKey]) porCorMare[mKey] = {};
+            acumularGrupo(porCorMare[mKey], pal.chave, peso, { nome: pal.nome });
+          }
+          if (pal.temCor && r.faseLua) {
+            const lKey = r.faseLua.trim();
+            if (!porCorLua[lKey]) porCorLua[lKey] = {};
+            acumularGrupo(porCorLua[lKey], pal.chave, peso, { nome: pal.nome });
+          }
+        });
       });
 
       const mediaGeralKg = totalComPeso > 0 ? totalKg / totalComPeso : null;
@@ -431,12 +459,60 @@
         return `• **${p.nome}**${toneiraInfo}: ${p.saidas} ${p.saidas === 1 ? 'saída' : 'saídas'} · ${pesoInfo}`;
       }).join('\n');
 
-      const melhorPalhaco = listaPalhacos
-        .filter((p) => p.comPeso > 0)
-        .sort((a, b) => (b.totalKg / b.comPeso) - (a.totalKg / a.comPeso))[0] || null;
-      const melhorPalhacoTxt = melhorPalhaco
-        ? `**${melhorPalhaco.nome}** (${formatarKg(melhorPalhaco.totalKg / melhorPalhaco.comPeso)}/saída)`
-        : 'Sem pesos em kg suficientes';
+      const melhorPorMapa = (mapa) => {
+        if (!mapa) return null;
+        return Object.values(mapa)
+          .sort((a, b) => {
+            const medA = a.comPeso > 0 ? a.totalKg / a.comPeso : -1;
+            const medB = b.comPeso > 0 ? b.totalKg / b.comPeso : -1;
+            return (medB - medA) || (b.saidas - a.saidas);
+          })[0] || null;
+      };
+
+      const formatarMelhorCorGrupo = (rotulo, g) => {
+        if (!g) return `${rotulo}: sem cor registada`;
+        const det = g.comPeso > 0
+          ? `${formatarKg(g.totalKg / g.comPeso)}/saída (${g.saidas}x)`
+          : `${g.saidas}x`;
+        return `${rotulo}: **${g.nome}** (${det})`;
+      };
+
+      const resumoCorMare = [
+        formatarMelhorCorGrupo('Vazante', melhorPorMapa(porCorMare.vazante)),
+        formatarMelhorCorGrupo('Enchente', melhorPorMapa(porCorMare.enchente)),
+        ...(porCorMare.estofo ? [formatarMelhorCorGrupo('Estofo', melhorPorMapa(porCorMare.estofo))] : [])
+      ].join(' | ');
+
+      const resumoCorLua = Object.keys(porCorLua).length
+        ? Object.entries(porCorLua)
+            .map(([fase, mapa]) => formatarMelhorCorGrupo(fase, melhorPorMapa(mapa)))
+            .join(' | ')
+        : 'Sem dados de cor por lua';
+
+      // Melhor combinação global (cor + maré / lua)
+      const melhorMareEntry = Object.entries(porCorMare)
+        .map(([mareKey, mapa]) => ({ mare: mareKey.charAt(0).toUpperCase() + mareKey.slice(1), g: melhorPorMapa(mapa) }))
+        .filter((x) => x.g)
+        .sort((a, b) => {
+          const medA = a.g.comPeso > 0 ? a.g.totalKg / a.g.comPeso : -1;
+          const medB = b.g.comPeso > 0 ? b.g.totalKg / b.g.comPeso : -1;
+          return (medB - medA) || (b.g.saidas - a.g.saidas);
+        })[0] || null;
+
+      const melhorLuaDaCor = melhorMareEntry
+        ? Object.entries(porCorLua)
+            .map(([fase, mapa]) => ({ fase, g: mapa[melhorMareEntry.g.nome.toLowerCase()] }))
+            .filter((x) => x.g)
+            .sort((a, b) => {
+              const medA = a.g.comPeso > 0 ? a.g.totalKg / a.g.comPeso : -1;
+              const medB = b.g.comPeso > 0 ? b.g.totalKg / b.g.comPeso : -1;
+              return (medB - medA) || (b.g.saidas - a.g.saidas);
+            })[0] || null
+        : null;
+
+      const melhorCombTxt = melhorMareEntry
+        ? `**${melhorMareEntry.g.nome}** na **${melhorMareEntry.mare}**${melhorLuaDaCor ? ` / **${melhorLuaDaCor.fase}**` : ''}${melhorMareEntry.g.comPeso > 0 ? ` (${formatarKg(melhorMareEntry.g.totalKg / melhorMareEntry.g.comPeso)}/saída)` : ''}`
+        : 'Sem dados suficientes com cor + maré';
 
       return (
         `📊 **Análise Offline do Diário** (${candidatos.length} registos${especiePedida ? ` de ${especiePedida}` : ''})\n\n` +
@@ -452,8 +528,10 @@
         `**4. Mês/Época & Tendência:**\n` +
         `• **Por Mês/Época:** ${resumoMeses}\n` +
         `• **Tendência:** ${tendenciaTxt}\n\n` +
-        `**5. Palhaço / Montagem (Conjunto Lula):**\n${linhasPalhacos || '• Sem dados'}\n` +
-        `🏆 **Melhor média por saída:** ${melhorPalhacoTxt}`
+        `**5. Palhaço(s) / Montagem (Conjunto Lula):**\n${linhasPalhacos || '• Sem dados'}\n` +
+        `• **Por Maré (melhor cor):** ${resumoCorMare}\n` +
+        `• **Por Fase da Lua (melhor cor):** ${resumoCorLua}\n` +
+        `🏆 **Melhor combinação:** ${melhorCombTxt}`
       );
     }
 
