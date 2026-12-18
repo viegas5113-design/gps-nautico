@@ -1378,6 +1378,95 @@
     reader.readAsText(ficheiro);
   }
 
+  function exportarTudoDiarioECaixa() {
+    const pacote = {
+      versao: 1,
+      exportadoEm: new Date().toISOString(),
+      diario: registos,
+      caixaPalhacos
+    };
+    descarregarFicheiro(
+      'diario_e_caixa_pesca.json',
+      JSON.stringify(pacote, null, 2),
+      'application/json;charset=utf-8'
+    );
+    notificar(`📤 Exportado Tudo: ${registos.length} registo(s) + ${caixaPalhacos.length} palhaço(s).`);
+  }
+
+  function importarTudoDiarioECaixa(ficheiro) {
+    if (!ficheiro) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const dados = JSON.parse(String(reader.result || '{}'));
+        const listaDiario = Array.isArray(dados?.diario)
+          ? dados.diario
+          : Array.isArray(dados?.registos)
+            ? dados.registos
+            : Array.isArray(dados)
+              ? dados
+              : [];
+        const listaCaixa = Array.isArray(dados?.caixaPalhacos)
+          ? dados.caixaPalhacos
+          : Array.isArray(dados?.caixa)
+            ? dados.caixa
+            : [];
+
+        if (!Array.isArray(dados) && !Array.isArray(dados?.diario) && !Array.isArray(dados?.registos) && !Array.isArray(dados?.caixaPalhacos) && !Array.isArray(dados?.caixa)) {
+          throw new Error('Formato inválido');
+        }
+
+        const idsDiario = new Set(registos.map((r) => String(r.id || '')));
+        let addDiario = 0;
+        listaDiario.forEach((item) => {
+          if (item && typeof item === 'object') {
+            const id = String(item.id || `diario_imp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`);
+            if (!idsDiario.has(id)) {
+              idsDiario.add(id);
+              registos.push({ ...item, id });
+              addDiario++;
+            }
+          }
+        });
+        if (addDiario > 0) {
+          registos.sort((a, b) => `${b.data || ''} ${b.hora || ''}`.localeCompare(`${a.data || ''} ${a.hora || ''}`));
+          guardarRegistos();
+        }
+
+        const idsCaixa = new Set(caixaPalhacos.map((p) => String(p.id || '')));
+        let addCaixa = 0;
+        listaCaixa.forEach((item) => {
+          if (!item || typeof item !== 'object') return;
+          const nome = String(item.nome || '').trim();
+          const fotoDataUrl = String(item.fotoDataUrl || '');
+          if (!nome || !fotoDataUrl) return;
+          const id = String(item.id || `pal_imp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`);
+          if (!idsCaixa.has(id)) {
+            idsCaixa.add(id);
+            caixaPalhacos.push({
+              id,
+              nome,
+              cor: String(item.cor || 'Outra').trim() || 'Outra',
+              fotoDataUrl
+            });
+            addCaixa++;
+          }
+        });
+        if (addCaixa > 0) {
+          guardarCaixaPalhacos();
+        }
+
+        renderizarTudo();
+        renderizarListaCaixaPalhacos();
+        renderizarGridCaixaFormulario();
+        notificar(`📥 Importado: ${addDiario} registo(s) do Diário e ${addCaixa} palhaço(s) da Caixa.`);
+      } catch (_) {
+        notificar('⚠️ Ficheiro JSON inválido para Importar Tudo.');
+      }
+    };
+    reader.readAsText(ficheiro);
+  }
+
   // ==========================================
   // INTERFACE E EVENTOS
   // ==========================================
@@ -1414,6 +1503,9 @@
         <div class="diario-acoes-topo" style="flex-wrap:wrap;">
           <button type="button" id="btnNovoRegistoDiario" class="diario-btn-primario">➕ Novo Registo</button>
           <button type="button" id="btnAbrirCaixaPalhacos" class="diario-btn-mini" style="padding:8px 10px;border-radius:8px;font-weight:700;background:#1e293b;border:1px solid #38bdf8;color:#e0f2fe;" title="Gerir Caixa de Palhaços">🧰 Minha Caixa de Palhaços</button>
+          <button type="button" id="btnExportarTudoDiarioCaixa" class="diario-btn-mini" style="padding:7px 9px;border-radius:8px;font-weight:700;" title="Exportar Diário e Caixa num único JSON">📤 Exportar Tudo (Diário + Caixa)</button>
+          <button type="button" id="btnImportarTudoDiarioCaixa" class="diario-btn-mini" style="padding:7px 9px;border-radius:8px;font-weight:700;" title="Importar Diário e Caixa de um único JSON">📥 Importar Tudo</button>
+          <input type="file" id="inpImportarTudoDiarioCaixa" accept=".json,application/json" style="display:none;">
           <input type="text" id="diarioPesquisa" class="diario-input-pesquisa" placeholder="🔍 Filtrar espécie, local, lua...">
         </div>
 
@@ -1719,6 +1811,16 @@
       e.target.value = '';
     });
 
+    document.getElementById('btnExportarTudoDiarioCaixa')?.addEventListener('click', exportarTudoDiarioECaixa);
+    document.getElementById('btnImportarTudoDiarioCaixa')?.addEventListener('click', () => {
+      document.getElementById('inpImportarTudoDiarioCaixa')?.click();
+    });
+    document.getElementById('inpImportarTudoDiarioCaixa')?.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (file) importarTudoDiarioECaixa(file);
+      e.target.value = '';
+    });
+
     document.getElementById('btnNovoRegistoDiario').addEventListener('click', () => {
       if (formularioAberto && !idEdicao) fecharFormulario();
       else abrirFormularioNovo(null);
@@ -1987,6 +2089,8 @@
     abrirFotoPalhacoModal,
     exportarCaixaPalhacos,
     importarCaixaPalhacos,
+    exportarTudoDiarioECaixa,
+    importarTudoDiarioECaixa,
     exportarJson,
     exportarCsv,
     enviarDiarioManual,
