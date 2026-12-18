@@ -1439,18 +1439,21 @@
     reader.onload = () => {
       try {
         const dados = JSON.parse(String(reader.result || '{}'));
+        const ehArray = Array.isArray(dados);
         const listaDiario = Array.isArray(dados?.diario)
           ? dados.diario
           : Array.isArray(dados?.registos)
             ? dados.registos
-            : Array.isArray(dados)
-              ? dados
+            : ehArray
+              ? dados.filter((it) => it && typeof it === 'object' && !(typeof it.fotoDataUrl === 'string' && typeof it.nome === 'string' && !it.pesqueiro && !it.data))
               : [];
         const listaCaixa = Array.isArray(dados?.caixaPalhacos)
           ? dados.caixaPalhacos
           : Array.isArray(dados?.caixa)
             ? dados.caixa
-            : [];
+            : ehArray
+              ? dados.filter((it) => it && typeof it === 'object' && typeof it.fotoDataUrl === 'string' && typeof it.nome === 'string' && !it.pesqueiro && !it.data)
+              : [];
 
         if (!Array.isArray(dados) && !Array.isArray(dados?.diario) && !Array.isArray(dados?.registos) && !Array.isArray(dados?.caixaPalhacos) && !Array.isArray(dados?.caixa)) {
           throw new Error('Formato inválido: o ficheiro não contém dados do Diário nem da Caixa.');
