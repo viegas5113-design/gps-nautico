@@ -263,18 +263,40 @@
       const porMare = {};
       const porLua = {};
       const porMes = {};
+      const porPalhaco = {};
 
       const acumularGrupo = (mapa, chave, peso, extra = {}) => {
         if (!mapa[chave]) {
-          mapa[chave] = { nome: extra.nome || chave, saidas: 0, comPeso: 0, totalKg: 0, boas: 0 };
+          mapa[chave] = { nome: extra.nome || chave, saidas: 0, comPeso: 0, totalKg: 0, boas: 0, toneiras: {} };
         }
         const g = mapa[chave];
         g.saidas += 1;
         if (extra.boa) g.boas += 1;
+        if (extra.toneira) {
+          g.toneiras[extra.toneira] = (g.toneiras[extra.toneira] || 0) + 1;
+        }
         if (peso !== null) {
           g.comPeso += 1;
           g.totalKg += peso;
         }
+      };
+
+      const normalizarPalhaco = (r) => {
+        let cor = String(r.palhacoCor || '').trim();
+        if (!cor) {
+          const arteLower = String(r.arte || '').toLowerCase();
+          if (arteLower.includes('palhaç') || arteLower.includes('palhac')) {
+            if (arteLower.includes('verde') && arteLower.includes('azul')) cor = 'Verde e Azul';
+            else if (arteLower.includes('verde')) cor = 'Verde';
+            else if (arteLower.includes('azul')) cor = 'Azul';
+          }
+        }
+        if (!cor) return { chave: '__outras__', nome: 'Outras / Sem cor registada', temCor: false };
+        const low = cor.toLowerCase();
+        if ((low.includes('verde') && low.includes('azul'))) return { chave: 'verde e azul', nome: 'Verde e Azul', temCor: true };
+        if (low === 'verde') return { chave: 'verde', nome: 'Verde', temCor: true };
+        if (low === 'azul') return { chave: 'azul', nome: 'Azul', temCor: true };
+        return { chave: low, nome: cor.charAt(0).toUpperCase() + cor.slice(1), temCor: true };
       };
 
       candidatos.forEach((r) => {
@@ -300,6 +322,9 @@
         if (/^\d{4}-\d{2}$/.test(anoMes)) {
           acumularGrupo(porMes, anoMes, peso, { nome: formatarMesEpoca(anoMes) });
         }
+        const pal = normalizarPalhaco(r);
+        const toneiraUsada = (r.toneiraBase || '').trim() || (pal.temCor ? 'Branca e Vermelha' : '');
+        acumularGrupo(porPalhaco, pal.chave, peso, { nome: pal.nome, toneira: toneiraUsada });
       });
 
       const mediaGeralKg = totalComPeso > 0 ? totalKg / totalComPeso : null;
@@ -386,6 +411,33 @@
         tendenciaTxt = `${estadoTendencia} (últimas ${ultimasComPeso.length} saídas: ${seq})`;
       }
 
+      // Comparação por Palhaço / Montagem (Conjunto Lula)
+      const listaPalhacos = Object.entries(porPalhaco)
+        .sort(([ka, a], [kb, b]) => {
+          if (ka === '__outras__') return 1;
+          if (kb === '__outras__') return -1;
+          const medA = a.comPeso > 0 ? a.totalKg / a.comPeso : -1;
+          const medB = b.comPeso > 0 ? b.totalKg / b.comPeso : -1;
+          return (medB - medA) || (b.saidas - a.saidas);
+        })
+        .map(([, v]) => v);
+
+      const linhasPalhacos = listaPalhacos.map((p) => {
+        const topToneira = Object.entries(p.toneiras).sort((a, b) => b[1] - a[1])[0]?.[0];
+        const toneiraInfo = topToneira ? ` (Toneira: ${topToneira})` : '';
+        const pesoInfo = p.comPeso > 0
+          ? `Total: ${formatarKg(p.totalKg)} · Média: ${formatarKg(p.totalKg / p.comPeso)}/saída`
+          : 'Sem peso em kg';
+        return `• **${p.nome}**${toneiraInfo}: ${p.saidas} ${p.saidas === 1 ? 'saída' : 'saídas'} · ${pesoInfo}`;
+      }).join('\n');
+
+      const melhorPalhaco = listaPalhacos
+        .filter((p) => p.comPeso > 0)
+        .sort((a, b) => (b.totalKg / b.comPeso) - (a.totalKg / a.comPeso))[0] || null;
+      const melhorPalhacoTxt = melhorPalhaco
+        ? `**${melhorPalhaco.nome}** (${formatarKg(melhorPalhaco.totalKg / melhorPalhaco.comPeso)}/saída)`
+        : 'Sem pesos em kg suficientes';
+
       return (
         `📊 **Análise Offline do Diário** (${candidatos.length} registos${especiePedida ? ` de ${especiePedida}` : ''})\n\n` +
         `**1. Totais & Recorde:**\n` +
@@ -399,7 +451,9 @@
         `• **Fase da Lua:** ${resumoLua}\n\n` +
         `**4. Mês/Época & Tendência:**\n` +
         `• **Por Mês/Época:** ${resumoMeses}\n` +
-        `• **Tendência:** ${tendenciaTxt}`
+        `• **Tendência:** ${tendenciaTxt}\n\n` +
+        `**5. Palhaço / Montagem (Conjunto Lula):**\n${linhasPalhacos || '• Sem dados'}\n` +
+        `🏆 **Melhor média por saída:** ${melhorPalhacoTxt}`
       );
     }
 
