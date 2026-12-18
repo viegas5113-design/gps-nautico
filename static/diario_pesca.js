@@ -881,9 +881,6 @@
         const dados = JSON.parse(String(reader.result || '[]'));
         if (!Array.isArray(dados)) throw new Error('Formato inválido');
         const idsExistentes = new Set(caixaPalhacos.map((p) => String(p.id || '')));
-        const nomesExistentes = new Set(
-          caixaPalhacos.map((p) => String(p.nome || '').trim().toLowerCase()).filter(Boolean)
-        );
         let adicionados = 0;
         dados.forEach((item) => {
           if (!item || typeof item !== 'object') return;
@@ -891,10 +888,8 @@
           const fotoDataUrl = String(item.fotoDataUrl || '');
           if (!nome || !fotoDataUrl) return;
           const id = String(item.id || `pal_imp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`);
-          const nomeLow = nome.toLowerCase();
-          if (idsExistentes.has(id) || nomesExistentes.has(nomeLow)) return;
+          if (idsExistentes.has(id)) return;
           idsExistentes.add(id);
-          nomesExistentes.add(nomeLow);
           caixaPalhacos.push({
             id,
             nome,
