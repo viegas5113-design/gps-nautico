@@ -856,6 +856,64 @@
     modal.style.display = 'flex';
   }
 
+  function exportarCaixaPalhacos() {
+    if (!caixaPalhacos.length) {
+      notificar('⚠️ A Caixa de Palhaços está vazia.');
+      return;
+    }
+    descarregarFicheiro(
+      'caixa_palhacos.json',
+      JSON.stringify(caixaPalhacos, null, 2),
+      'application/json'
+    );
+    notificar(`📤 Exportados ${caixaPalhacos.length} palhaço(s) da Caixa.`);
+  }
+
+  function importarCaixaPalhacos(ficheiro) {
+    if (!ficheiro) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const dados = JSON.parse(String(reader.result || '[]'));
+        if (!Array.isArray(dados)) throw new Error('Formato inválido');
+        const idsExistentes = new Set(caixaPalhacos.map((p) => String(p.id || '')));
+        const nomesExistentes = new Set(
+          caixaPalhacos.map((p) => String(p.nome || '').trim().toLowerCase()).filter(Boolean)
+        );
+        let adicionados = 0;
+        dados.forEach((item) => {
+          if (!item || typeof item !== 'object') return;
+          const nome = String(item.nome || '').trim();
+          const fotoDataUrl = String(item.fotoDataUrl || '');
+          if (!nome || !fotoDataUrl) return;
+          const id = String(item.id || `pal_imp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`);
+          const nomeLow = nome.toLowerCase();
+          if (idsExistentes.has(id) || nomesExistentes.has(nomeLow)) return;
+          idsExistentes.add(id);
+          nomesExistentes.add(nomeLow);
+          caixaPalhacos.push({
+            id,
+            nome,
+            cor: String(item.cor || 'Outra').trim() || 'Outra',
+            fotoDataUrl
+          });
+          adicionados++;
+        });
+        if (adicionados > 0) {
+          if (guardarCaixaPalhacos()) {
+            renderizarListaCaixaPalhacos();
+            renderizarGridCaixaFormulario();
+            renderizarLista();
+          }
+        }
+        notificar(`📥 Importados ${adicionados} palhaço(s) para a Caixa.`);
+      } catch (_) {
+        notificar('⚠️ Ficheiro JSON inválido para a Caixa de Palhaços.');
+      }
+    };
+    reader.readAsText(ficheiro);
+  }
+
   function abrirFormularioNovo(registoExistente = null) {
     formularioAberto = true;
     idEdicao = registoExistente ? registoExistente.id : null;
@@ -1393,6 +1451,11 @@
           </div>
           <input type="text" id="caixaInpCorOutra" placeholder="Escreve a outra cor (ex: Roxo, Branco)..." style="display:none;">
           <button type="button" id="btnAdicionarPalhacoCaixa" class="diario-btn-guardar">➕ Guardar na Caixa</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" id="btnExportarCaixaPalhacos" class="diario-btn-mini" style="flex:1;padding:6px 8px;">📤 Exportar Caixa</button>
+            <button type="button" id="btnImportarCaixaPalhacos" class="diario-btn-mini" style="flex:1;padding:6px 8px;">📥 Importar Caixa</button>
+            <input type="file" id="inpImportarCaixaPalhacos" accept=".json,application/json" style="display:none;">
+          </div>
           <div id="caixaPalhacosLista" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:4px;"></div>
         </div>
 
@@ -1645,6 +1708,15 @@
       } else {
         caixaPalhacos.shift();
       }
+    });
+    document.getElementById('btnExportarCaixaPalhacos')?.addEventListener('click', exportarCaixaPalhacos);
+    document.getElementById('btnImportarCaixaPalhacos')?.addEventListener('click', () => {
+      document.getElementById('inpImportarCaixaPalhacos')?.click();
+    });
+    document.getElementById('inpImportarCaixaPalhacos')?.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (file) importarCaixaPalhacos(file);
+      e.target.value = '';
     });
 
     document.getElementById('btnNovoRegistoDiario').addEventListener('click', () => {
@@ -1913,6 +1985,8 @@
     apagarRegisto,
     apagarPalhacoCaixa,
     abrirFotoPalhacoModal,
+    exportarCaixaPalhacos,
+    importarCaixaPalhacos,
     exportarJson,
     exportarCsv,
     enviarDiarioManual,
