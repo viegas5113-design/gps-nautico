@@ -372,10 +372,13 @@
   }
 
   function guardarRegistos(opcoes = {}) {
+    let gravou = true;
     try {
       localStorage.setItem(CHAVE_DIARIO, JSON.stringify(registos));
     } catch (e) {
-      notificar('⚠️ Erro ao guardar Diário no armazenamento local.');
+      gravou = false;
+      const ehQuota = e && (e.name === 'QuotaExceededError' || e.code === 22 || String(e.message || '').toLowerCase().includes('quota'));
+      notificar(ehQuota ? '⚠️ Memória local cheia (QuotaExceededError) ao guardar o Diário.' : `⚠️ Erro ao guardar Diário: ${e?.message || e}`);
     }
     if (window.BackupNautico && typeof window.BackupNautico.agendarSilencioso === 'function') {
       window.BackupNautico.agendarSilencioso();
@@ -386,6 +389,7 @@
     if (opcoes.sincronizarServidor !== false) {
       enviarDiarioParaServidor();
     }
+    return gravou;
   }
 
   function obterPosicaoGpsAtual() {
@@ -1267,15 +1271,25 @@
   // EXPORTAÇÃO (JSON / CSV) E IMPORTAÇÃO
   // ==========================================
   function descarregarFicheiro(nome, conteudo, mime) {
-    const blob = new Blob([conteudo], { type: mime });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = nome;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    try {
+      const blob = new Blob([conteudo], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = nome;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        try {
+          if (a.parentNode) a.parentNode.removeChild(a);
+        } catch (_) {}
+        URL.revokeObjectURL(url);
+      }, 4000);
+      return true;
+    } catch (e) {
+      return false;
+    }
   }
 
   function exportarJson() {
@@ -1378,24 +1392,55 @@
     reader.readAsText(ficheiro);
   }
 
+  function mostrarAvisoBackupTudo(msg, tipo = 'ok') {
+    const el = document.getElementById('diarioStatusBackupTudo');
+    if (el) {
+      el.textContent = msg;
+      el.style.display = 'block';
+      el.style.borderColor = tipo === 'erro' ? '#ef4444' : '#34d399';
+      el.style.color = tipo === 'erro' ? '#fecaca' : '#d1fae5';
+      el.style.background = tipo === 'erro' ? 'rgba(127,29,29,0.45)' : 'rgba(6,78,59,0.45)';
+    }
+    notificar(msg);
+  }
+
   function exportarTudoDiarioECaixa() {
-    const pacote = {
-      versao: 1,
-      exportadoEm: new Date().toISOString(),
-      diario: registos,
-      caixaPalhacos
-    };
-    descarregarFicheiro(
-      'diario_e_caixa_pesca.json',
-      JSON.stringify(pacote, null, 2),
-      'application/json;charset=utf-8'
-    );
-    notificar(`📤 Exportado Tudo: ${registos.length} registo(s) + ${caixaPalhacos.length} palhaço(s).`);
+    try {
+      const pacote = {
+        versao: 1,
+        exportadoEm: new Date().toISOString(),
+        diario: registos,
+        caixaPalhacos
+      };
+      const ok = descarregarFicheiro(
+        'diario_e_caixa_pesca.json',
+        JSON.stringify(pacote, null, 2),
+        'application/json;charset=utf-8'
+      );
+      if (!ok) {
+        const errMsg = '⚠️ Não foi possível iniciar o download de diario_e_caixa_pesca.json neste navegador.';
+        mostrarAvisoBackupTudo(errMsg, 'erro');
+        if (typeof alert === 'function') alert(errMsg);
+        return;
+      }
+      const msg = `📤 Exportado Tudo: ${registos.length} registo(s) do Diário e ${caixaPalhacos.length} palhaço(s) da Caixa (diario_e_caixa_pesca.json).`;
+      mostrarAvisoBackupTudo(msg, 'ok');
+      if (typeof alert === 'function') alert(msg);
+    } catch (e) {
+      const errMsg = `⚠️ Erro ao exportar tudo: ${e?.message || e}`;
+      mostrarAvisoBackupTudo(errMsg, 'erro');
+      if (typeof alert === 'function') alert(errMsg);
+    }
   }
 
   function importarTudoDiarioECaixa(ficheiro) {
     if (!ficheiro) return;
     const reader = new FileReader();
+    reader.onerror = () => {
+      const errMsg = '⚠️ Não foi possível ler o ficheiro selecionado.';
+      mostrarAvisoBackupTudo(errMsg, 'erro');
+      if (typeof alert === 'function') alert(errMsg);
+    };
     reader.onload = () => {
       try {
         const dados = JSON.parse(String(reader.result || '{}'));
@@ -1413,27 +1458,25 @@
             : [];
 
         if (!Array.isArray(dados) && !Array.isArray(dados?.diario) && !Array.isArray(dados?.registos) && !Array.isArray(dados?.caixaPalhacos) && !Array.isArray(dados?.caixa)) {
-          throw new Error('Formato inválido');
+          throw new Error('Formato inválido: o ficheiro não contém dados do Diário nem da Caixa.');
         }
 
-        const idsDiario = new Set(registos.map((r) => String(r.id || '')));
+        const copiaDiario = registos.slice();
+        const idsDiario = new Set(copiaDiario.map((r) => String(r.id || '')));
         let addDiario = 0;
         listaDiario.forEach((item) => {
           if (item && typeof item === 'object') {
             const id = String(item.id || `diario_imp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`);
             if (!idsDiario.has(id)) {
               idsDiario.add(id);
-              registos.push({ ...item, id });
+              copiaDiario.push({ ...item, id });
               addDiario++;
             }
           }
         });
-        if (addDiario > 0) {
-          registos.sort((a, b) => `${b.data || ''} ${b.hora || ''}`.localeCompare(`${a.data || ''} ${a.hora || ''}`));
-          guardarRegistos();
-        }
 
-        const idsCaixa = new Set(caixaPalhacos.map((p) => String(p.id || '')));
+        const copiaCaixa = caixaPalhacos.slice();
+        const idsCaixa = new Set(copiaCaixa.map((p) => String(p.id || '')));
         let addCaixa = 0;
         listaCaixa.forEach((item) => {
           if (!item || typeof item !== 'object') return;
@@ -1443,7 +1486,7 @@
           const id = String(item.id || `pal_imp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`);
           if (!idsCaixa.has(id)) {
             idsCaixa.add(id);
-            caixaPalhacos.push({
+            copiaCaixa.push({
               id,
               nome,
               cor: String(item.cor || 'Outra').trim() || 'Outra',
@@ -1452,16 +1495,31 @@
             addCaixa++;
           }
         });
+
+        if (addDiario > 0) {
+          copiaDiario.sort((a, b) => `${b.data || ''} ${b.hora || ''}`.localeCompare(`${a.data || ''} ${a.hora || ''}`));
+          registos = copiaDiario;
+          if (!guardarRegistos()) {
+            throw new Error('Memória local cheia (QuotaExceededError) ao guardar registos do Diário.');
+          }
+        }
         if (addCaixa > 0) {
-          guardarCaixaPalhacos();
+          caixaPalhacos = copiaCaixa;
+          if (!guardarCaixaPalhacos()) {
+            throw new Error('Memória local cheia (QuotaExceededError) ao guardar fotos da Caixa de Palhaços.');
+          }
         }
 
         renderizarTudo();
         renderizarListaCaixaPalhacos();
         renderizarGridCaixaFormulario();
-        notificar(`📥 Importado: ${addDiario} registo(s) do Diário e ${addCaixa} palhaço(s) da Caixa.`);
-      } catch (_) {
-        notificar('⚠️ Ficheiro JSON inválido para Importar Tudo.');
+        const msg = `📥 Importação concluída: ${addDiario} registo(s) novo(s) no Diário e ${addCaixa} palhaço(s) novo(s) na Caixa.`;
+        mostrarAvisoBackupTudo(msg, 'ok');
+        if (typeof alert === 'function') alert(msg);
+      } catch (e) {
+        const errMsg = `⚠️ Erro ao importar tudo: ${e?.message || 'Ficheiro JSON inválido.'}`;
+        mostrarAvisoBackupTudo(errMsg, 'erro');
+        if (typeof alert === 'function') alert(errMsg);
       }
     };
     reader.readAsText(ficheiro);
@@ -1505,9 +1563,10 @@
           <button type="button" id="btnAbrirCaixaPalhacos" class="diario-btn-mini" style="padding:8px 10px;border-radius:8px;font-weight:700;background:#1e293b;border:1px solid #38bdf8;color:#e0f2fe;" title="Gerir Caixa de Palhaços">🧰 Minha Caixa de Palhaços</button>
           <button type="button" id="btnExportarTudoDiarioCaixa" class="diario-btn-mini" style="padding:7px 9px;border-radius:8px;font-weight:700;" title="Exportar Diário e Caixa num único JSON">📤 Exportar Tudo (Diário + Caixa)</button>
           <button type="button" id="btnImportarTudoDiarioCaixa" class="diario-btn-mini" style="padding:7px 9px;border-radius:8px;font-weight:700;" title="Importar Diário e Caixa de um único JSON">📥 Importar Tudo</button>
-          <input type="file" id="inpImportarTudoDiarioCaixa" accept=".json,application/json" style="display:none;">
+          <input type="file" id="inpImportarTudoDiarioCaixa" accept=".json,application/json" style="position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;">
           <input type="text" id="diarioPesquisa" class="diario-input-pesquisa" placeholder="🔍 Filtrar espécie, local, lua...">
         </div>
+        <div id="diarioStatusBackupTudo" style="display:none;font-size:11.5px;font-weight:600;padding:6px 8px;border-radius:8px;border:1px solid #34d399;margin-top:2px;"></div>
 
         <!-- Caixa de Palhaços (Catálogo Pessoal com Fotos) -->
         <div id="diarioCaixaPalhacosBox" class="diario-form" style="display:none;border-color:#38bdf8;">
