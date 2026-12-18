@@ -1,6 +1,6 @@
 {
   "versao": 1,
-  "atualizado_em": "2026-12-17T21:54:28.937Z",
+  "atualizado_em": "2026-12-18T15:28:29.282Z",
   "total": 20,
   "registos": [
     {
@@ -15,6 +15,8 @@
       "especie": "Lula",
       "quantidade": "3,4kg",
       "arte": "Toneiras/Palhaços",
+      "toneiraBase": "Branca e Vermelha",
+      "palhacoCor": "Verde, Azul",
       "mare": "Enchente",
       "vento": "1.4 kt W (Poente)",
       "estadoMar": "Picado",
@@ -25,7 +27,7 @@
       "qualidade": "normal",
       "lembrete": "",
       "lembreteData": "",
-      "atualizadoEm": "2026-12-17T21:54:25.608Z"
+      "atualizadoEm": "2026-12-18T14:50:10.033Z"
     },
     {
       "id": "diario_1797368842124_63bxw",
@@ -39,6 +41,8 @@
       "especie": "Lula",
       "quantidade": "2,5kg",
       "arte": "Toneiras/Palhaços",
+      "toneiraBase": "Branca e Vermelha",
+      "palhacoCor": "Verde, Azul",
       "mare": "Estofo",
       "vento": "1.6 kt N (Nortada)",
       "estadoMar": "Marezia",
@@ -49,7 +53,7 @@
       "qualidade": "fraca",
       "lembrete": "Lembrar-me",
       "lembreteData": "",
-      "atualizadoEm": "2026-12-15T21:07:22.124Z"
+      "atualizadoEm": "2026-12-18T14:50:43.849Z"
     },
     {
       "id": "diario_1797283611335_556ke",
@@ -63,6 +67,8 @@
       "especie": "Lula",
       "quantidade": "2kg",
       "arte": "Toneiras/Palhaços",
+      "toneiraBase": "Branca e Vermelha",
+      "palhacoCor": "Verde, Azul",
       "mare": "Vazante",
       "vento": "2.4 kt NNW (Noroeste (Nortada))",
       "estadoMar": "Chão",
@@ -73,7 +79,7 @@
       "qualidade": "fraca",
       "lembrete": "",
       "lembreteData": "",
-      "atualizadoEm": "2026-12-14T21:26:51.335Z"
+      "atualizadoEm": "2026-12-18T14:53:26.725Z"
     },
     {
       "id": "diario_1797113338817_4l78r",
@@ -87,6 +93,8 @@
       "especie": "Lula",
       "quantidade": "3kg",
       "arte": "Toneiras/Palhaços",
+      "toneiraBase": "Branca e Vermelha",
+      "palhacoCor": "Verde, Azul",
       "mare": "Vazante",
       "vento": "2.5 kt NNW (Noroeste (Nortada))",
       "estadoMar": "Chão",
@@ -97,7 +105,7 @@
       "qualidade": "normal",
       "lembrete": "Lembrar-me",
       "lembreteData": "",
-      "atualizadoEm": "2026-12-12T22:08:58.817Z"
+      "atualizadoEm": "2026-12-18T14:54:03.950Z"
     },
     {
       "id": "diario_1797025251473_kuw94",
@@ -111,6 +119,8 @@
       "especie": "Lula",
       "quantidade": "5,3kg",
       "arte": "Toneiras/Palhaços",
+      "toneiraBase": "Branca e Vermelha",
+      "palhacoCor": "Verde, Azul",
       "mare": "Vazante",
       "vento": "2.9 kt NNW (Noroeste (Nortada))",
       "estadoMar": "Marezia",
@@ -121,7 +131,7 @@
       "qualidade": "boa",
       "lembrete": "Lembrar-me",
       "lembreteData": "",
-      "atualizadoEm": "2026-12-11T21:40:51.473Z"
+      "atualizadoEm": "2026-12-18T14:52:54.212Z"
     },
     {
       "id": "diario_1796941534633_uqve4",
@@ -135,6 +145,8 @@
       "especie": "Lula",
       "quantidade": "5.5kg",
       "arte": "Toneiras/Palhaços",
+      "toneiraBase": "Branca e Vermelha",
+      "palhacoCor": "Verde, Azul",
       "mare": "Vazante",
       "vento": "2.6 kt NW (Noroeste (Nortada))",
       "estadoMar": "Chão",
@@ -145,7 +157,7 @@
       "qualidade": "boa",
       "lembrete": "Lembrar-me",
       "lembreteData": "",
-      "atualizadoEm": "2026-12-10T22:25:34.633Z"
+      "atualizadoEm": "2026-12-18T14:54:27.710Z"
     },
     {
       "id": "diario_1796852010475_xf91f",
@@ -159,6 +171,8 @@
       "especie": "Lula",
       "quantidade": "6,5kg",
       "arte": "Toneiras/Palhaços",
+      "toneiraBase": "Branca e Vermelha",
+      "palhacoCor": "Verde, Azul",
       "mare": "Vazante",
       "vento": "2.8 kt NW (Noroeste (Nortada))",
       "estadoMar": "Marezia",
@@ -169,7 +183,7 @@
       "qualidade": "boa",
       "lembrete": "Lembrar-me",
       "lembreteData": "",
-      "atualizadoEm": "2026-12-09T21:33:30.475Z"
+      "atualizadoEm": "2026-12-18T14:54:53.935Z"
     },
     {
       "id": "diario_1796769986193_mntcz",
@@ -183,6 +197,8 @@
       "especie": "Lula",
       "quantidade": "8kg",
       "arte": "Toneiras/Palhaços",
+      "toneiraBase": "Branca e Vermelha",
+      "palhacoCor": "Verde, Azul",
       "mare": "Enchente",
       "vento": "2.5 kt NNW (Nortada)",
       "estadoMar": "Marezia",
@@ -193,7 +209,7 @@
       "qualidade": "boa",
       "lembrete": "Lembrar-me",
       "lembreteData": "",
-      "atualizadoEm": "2026-12-08T22:46:26.193Z"
+      "atualizadoEm": "2026-12-18T14:55:12.304Z"
     },
     {
       "id": "diario_1796717614721_prcwj",
@@ -207,6 +223,8 @@
       "especie": "Lula",
       "quantidade": "5kg",
       "arte": "Toneiras/Palhaços",
+      "toneiraBase": "Branca e Vermelha",
+      "palhacoCor": "Verde, Azul",
       "mare": "Vazante",
       "vento": "2.6 kt NE (Nordeste)",
       "estadoMar": "Marezia",
@@ -217,7 +235,7 @@
       "qualidade": "normal",
       "lembrete": "lembraste",
       "lembreteData": "",
-      "atualizadoEm": "2026-12-08T10:55:33.806Z"
+      "atualizadoEm": "2026-12-18T14:55:27.720Z"
     },
     {
       "id": "diario_1796685686537_8wxaw",
@@ -231,6 +249,8 @@
       "especie": "Lula",
       "quantidade": "5kg",
       "arte": "Toneiras/Palhaços",
+      "toneiraBase": "Branca e Vermelha",
+      "palhacoCor": "Verde, Azul",
       "mare": "Enchente",
       "vento": "2.9 kt N (Nortada)",
       "estadoMar": "Marezia",
@@ -241,7 +261,7 @@
       "qualidade": "normal",
       "lembrete": "Lembraste",
       "lembreteData": "",
-      "atualizadoEm": "2026-12-07T23:21:26.537Z"
+      "atualizadoEm": "2026-12-18T14:55:48.464Z"
     },
     {
       "id": "diario_1796540548798_ur8fu",
@@ -255,6 +275,8 @@
       "especie": "Lula",
       "quantidade": "3,8kg",
       "arte": "Toneiras/Palhaços",
+      "toneiraBase": "Branca e Vermelha",
+      "palhacoCor": "Verde, Azul",
       "mare": "Estofo",
       "vento": "2.6 kt NNW (Noroeste (Nortada))",
       "estadoMar": "Marezia",
@@ -265,7 +287,7 @@
       "qualidade": "normal",
       "lembrete": "Lembraste",
       "lembreteData": "",
-      "atualizadoEm": "2026-12-06T07:02:28.798Z"
+      "atualizadoEm": "2026-12-18T14:56:35.257Z"
     },
     {
       "id": "diario_1796074562796_5p55k",
@@ -279,6 +301,8 @@
       "especie": "Lula",
       "quantidade": "5,5kg",
       "arte": "Toneiras/Palhaços",
+      "toneiraBase": "Branca e Vermelha",
+      "palhacoCor": "Verde, Azul",
       "mare": "Enchente",
       "vento": "1.6 kt N (Nortada)",
       "estadoMar": "Marezia",
@@ -289,7 +313,7 @@
       "qualidade": "normal",
       "lembrete": "Lembrar-me",
       "lembreteData": "",
-      "atualizadoEm": "2026-11-30T21:37:26.163Z"
+      "atualizadoEm": "2026-12-18T14:56:53.074Z"
     },
     {
       "id": "diario_1795903624710_tvkz9",
@@ -303,6 +327,8 @@
       "especie": "Lula",
       "quantidade": "3,3kg",
       "arte": "Toneiras/Palhaços",
+      "toneiraBase": "Branca e Vermelha",
+      "palhacoCor": "Verde, Azul",
       "mare": "Vazante",
       "vento": "2.3 kt NNW (Noroeste (Nortada))",
       "estadoMar": "Marezia",
@@ -313,7 +339,7 @@
       "qualidade": "normal",
       "lembrete": "Lembrar-me",
       "lembreteData": "",
-      "atualizadoEm": "2026-11-28T22:07:04.710Z"
+      "atualizadoEm": "2026-12-18T14:57:18.610Z"
     },
     {
       "id": "diario_1795816066407_016av",
@@ -327,6 +353,8 @@
       "especie": "Lula",
       "quantidade": "4,5kg",
       "arte": "Toneiras/Palhaços",
+      "toneiraBase": "Branca e Vermelha",
+      "palhacoCor": "Verde, Azul",
       "mare": "Vazante",
       "vento": "2.2 kt NNE (Nortada)",
       "estadoMar": "Chão",
@@ -337,7 +365,7 @@
       "qualidade": "normal",
       "lembrete": "Lembrar-me",
       "lembreteData": "",
-      "atualizadoEm": "2026-11-27T21:47:46.407Z"
+      "atualizadoEm": "2026-12-18T14:58:04.644Z"
     },
     {
       "id": "diario_1795729914275_wrwab",
@@ -351,6 +379,8 @@
       "especie": "Lula",
       "quantidade": "3,5kg",
       "arte": "Toneiras/Palhaços",
+      "toneiraBase": "Branca e Vermelha",
+      "palhacoCor": "Verde, Azul",
       "mare": "Vazante",
       "vento": "1.7 kt NNW (Noroeste (Nortada))",
       "estadoMar": "Marezia",
@@ -361,7 +391,7 @@
       "qualidade": "normal",
       "lembrete": "Voltar na mesma altura.",
       "lembreteData": "",
-      "atualizadoEm": "2026-11-26T21:51:54.275Z"
+      "atualizadoEm": "2026-12-18T14:58:35.181Z"
     },
     {
       "id": "diario_1795643251126_n7dtw",
@@ -375,6 +405,8 @@
       "especie": "Lula",
       "quantidade": "4,5kg",
       "arte": "Toneiras/Palhaços",
+      "toneiraBase": "Branca e Vermelha",
+      "palhacoCor": "Verde, Azul",
       "mare": "Vazante",
       "vento": "1.7 kt WNW (Noroeste (Nortada))",
       "estadoMar": "Marezia",
@@ -385,7 +417,7 @@
       "qualidade": "normal",
       "lembrete": "Voltar nesta altura de lua.",
       "lembreteData": "",
-      "atualizadoEm": "2026-11-25T21:50:43.647Z"
+      "atualizadoEm": "2026-12-18T14:57:39.179Z"
     },
     {
       "id": "diario_1795600933753_3c1ss",
@@ -399,6 +431,8 @@
       "especie": "Lula",
       "quantidade": "2,5kg",
       "arte": "Toneiras/Palhaços",
+      "toneiraBase": "Branca e Vermelha",
+      "palhacoCor": "Verde, Azul",
       "mare": "Vazante",
       "vento": "1.2 kt NW (Noroeste (Nortada))",
       "estadoMar": "Chão",
@@ -409,7 +443,7 @@
       "qualidade": "fraca",
       "lembrete": "",
       "lembreteData": "",
-      "atualizadoEm": "2026-11-25T10:06:16.062Z"
+      "atualizadoEm": "2026-12-18T14:58:53.053Z"
     },
     {
       "id": "diario_1795461673205_lofub",
@@ -423,6 +457,8 @@
       "especie": "Lula",
       "quantidade": "0.900g",
       "arte": "Toneiras/Palhaços",
+      "toneiraBase": "Branca e Vermelha",
+      "palhacoCor": "Verde, Azul",
       "mare": "Vazante",
       "vento": "1.7 kt NNW (Nortada)",
       "estadoMar": "Picado",
@@ -433,7 +469,7 @@
       "qualidade": "fraca",
       "lembrete": "",
       "lembreteData": "",
-      "atualizadoEm": "2026-11-23T21:07:00.945Z"
+      "atualizadoEm": "2026-12-18T14:59:19.525Z"
     },
     {
       "id": "diario_1795425873801_r7i12",
@@ -447,6 +483,8 @@
       "especie": "Lula",
       "quantidade": "1kg",
       "arte": "Toneiras/Palhaços",
+      "toneiraBase": "Branca e Vermelha",
+      "palhacoCor": "Verde, Azul",
       "mare": "Enchente",
       "vento": "2 kt NNW (Noroeste (Nortada))",
       "estadoMar": "Marezia",
@@ -457,7 +495,7 @@
       "qualidade": "fraca",
       "lembrete": "",
       "lembreteData": "",
-      "atualizadoEm": "2026-11-23T21:05:35.048Z"
+      "atualizadoEm": "2026-12-18T14:59:57.854Z"
     },
     {
       "id": "diario_1795425995030_7in0t",
