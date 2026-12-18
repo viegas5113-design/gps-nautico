@@ -551,10 +551,10 @@
 
     const urlMarine =
       `https://marine-api.open-meteo.com/v1/marine?latitude=${lat}&longitude=${lon}` +
-      `&hourly=wave_height,wave_period,wave_direction,sea_surface_temperature&forecast_days=5&timezone=auto`;
+      `&hourly=wave_height,wave_period,wave_direction,sea_surface_temperature&forecast_days=5&past_days=14&timezone=auto`;
     const urlWeather =
       `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
-      `&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,surface_pressure&daily=sunrise,sunset&wind_speed_unit=kn&forecast_days=5&timezone=auto`;
+      `&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,surface_pressure&daily=sunrise,sunset&wind_speed_unit=kn&forecast_days=5&past_days=14&timezone=auto`;
 
     try {
       const [marine, weather] = await Promise.all([
@@ -598,12 +598,16 @@
         mapaHoras.set(t, reg);
       });
 
-      const horas = Array.from(mapaHoras.values()).sort((a, b) => a.time.localeCompare(b.time));
-      const dias = (weather?.daily?.time || []).map((d, i) => ({
+      const agoraLocal = new Date();
+      const hojeLocal = `${agoraLocal.getFullYear()}-${String(agoraLocal.getMonth() + 1).padStart(2, '0')}-${String(agoraLocal.getDate()).padStart(2, '0')}`;
+      const todasHoras = Array.from(mapaHoras.values()).sort((a, b) => a.time.localeCompare(b.time));
+      const todosDias = (weather?.daily?.time || []).map((d, i) => ({
         data: d,
         sunrise: weather.daily.sunrise?.[i] || null,
         sunset: weather.daily.sunset?.[i] || null
       }));
+      const horas = todasHoras.filter((h) => h.time.slice(0, 10) >= hojeLocal);
+      const dias = todosDias.filter((d) => d.data >= hojeLocal);
 
       if (horas.length === 0) throw new Error('Sem dados horários');
 
@@ -613,7 +617,9 @@
         lon: Number(lon),
         origemNome: alvo.nome,
         horas,
-        dias
+        dias,
+        horasHistorico: todasHoras,
+        diasHistorico: todosDias
       };
 
       estado.cache = novoCache;
@@ -650,16 +656,17 @@
     return idx >= 0 ? idx : estado.cache.horas.length - 1;
   }
 
-  function obterDadosHora(idx) {
-    if (!estado.cache?.horas?.length || idx < 0 || idx >= estado.cache.horas.length) return null;
-    const hora = estado.cache.horas[idx];
+  function obterDadosHora(idx, listaHoras = null) {
+    const arr = listaHoras || estado.cache?.horas;
+    if (!arr?.length || idx < 0 || idx >= arr.length) return null;
+    const hora = arr[idx];
     const pesca = calcularIndicePescaHora(
       hora,
-      estado.cache.horas,
+      arr,
       idx,
-      estado.cache.dias || [],
-      estado.cache.lat || LAGOS_PADRAO.lat,
-      estado.cache.lon || LAGOS_PADRAO.lon
+      (listaHoras ? estado.cache?.diasHistorico : null) || estado.cache?.dias || [],
+      estado.cache?.lat || LAGOS_PADRAO.lat,
+      estado.cache?.lon || LAGOS_PADRAO.lon
     );
     const semaforo = calcularSemaforoSeguranca(hora);
     return { hora, pesca, semaforo, idx };
@@ -1137,10 +1144,14 @@
     const hStr = (horaStr || '12:00').slice(0, 2);
     const isoAlvo = `${dStr}T${hStr}:00`;
 
-    if (estado.cache?.horas?.length) {
-      let idx = estado.cache.horas.findIndex((h) => h.time === isoAlvo);
+    const listaHoras = estado.cache?.horasHistorico?.length
+      ? estado.cache.horasHistorico
+      : (estado.cache?.horas || []);
+
+    if (listaHoras.length) {
+      let idx = listaHoras.findIndex((h) => h.time === isoAlvo);
       if (idx < 0) {
-        const horasMesmoDia = estado.cache.horas
+        const horasMesmoDia = listaHoras
           .map((h, i) => ({ h, i }))
           .filter((item) => item.h.time.startsWith(dStr));
         if (horasMesmoDia.length > 0) {
@@ -1153,7 +1164,7 @@
         }
       }
       if (idx >= 0) {
-        return formatarDadosParaDiario(obterDadosHora(idx));
+        return formatarDadosParaDiario(obterDadosHora(idx, listaHoras));
       }
     }
 
