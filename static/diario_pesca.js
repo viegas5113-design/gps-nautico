@@ -22,6 +22,24 @@
 
   const ESPECIES_RAPIDAS = ['Lula', 'Choco', 'Pargo', 'Safia', 'Robalo', 'Polvo', 'Outros'];
   const ARTES_RAPIDAS = ['Toneiras/Palhaços', 'Rede de Emalhar', 'Cana/Chumbadinha', 'Palangre', 'Covos'];
+  const AMOSTRAS_CORES_LULA = [
+    {
+      valor: 'Palhaços — Verde e Azul',
+      cor1: '#10b981',
+      cor2: '#2563eb',
+      borda: '#38bdf8',
+      fundo: 'linear-gradient(90deg, rgba(16,185,129,0.28) 0%, rgba(37,99,235,0.32) 100%)',
+      texto: '#ecfeff'
+    },
+    {
+      valor: 'Toneiras — Branco e Vermelho',
+      cor1: '#ffffff',
+      cor2: '#dc2626',
+      borda: '#f87171',
+      fundo: 'linear-gradient(90deg, rgba(248,250,252,0.22) 0%, rgba(220,38,38,0.35) 100%)',
+      texto: '#fff1f2'
+    }
+  ];
   const MARES_RAPIDAS = ['Enchente', 'Vazante', 'Estofo'];
   const ESTADOS_MAR = ['Chão', 'Marezia', 'Picado', 'Vaga'];
 
@@ -691,7 +709,11 @@
     });
     const arteVal = document.getElementById('diarioInpArte')?.value || '';
     document.querySelectorAll('.diario-chip-arte').forEach((btn) => {
-      btn.classList.toggle('ativo', btn.dataset.val === arteVal);
+      const ativo = btn.dataset.val === arteVal;
+      btn.classList.toggle('ativo', ativo);
+      if (btn.dataset.corAmostra) {
+        btn.style.boxShadow = ativo ? '0 0 0 2px #fbbf24' : '';
+      }
     });
     const mareVal = document.getElementById('diarioInpMare')?.value || '';
     document.querySelectorAll('.diario-chip-mare').forEach((btn) => {
@@ -789,12 +811,27 @@
       return;
     }
 
+    const obterEstiloCorAmostra = (arteStr) => {
+      const txt = String(arteStr || '').toLowerCase();
+      if ((txt.includes('palhaç') || txt.includes('palhac')) && (txt.includes('verde') || txt.includes('azul'))) {
+        return { label: 'Palhaços Verde/Azul', borda: '#10b981', cor1: '#10b981', cor2: '#2563eb' };
+      }
+      if (txt.includes('toneir') && (txt.includes('branc') || txt.includes('vermelh'))) {
+        return { label: 'Toneiras Branco/Vermelho', borda: '#ef4444', cor1: '#ffffff', cor2: '#dc2626' };
+      }
+      return null;
+    };
+
     listaEl.innerHTML = filtrados
       .map((r) => {
         const temCoords = Number.isFinite(r.lat) && Number.isFinite(r.lon);
         const badgeQual = r.qualidade === 'boa' ? '⭐ Boa' : r.qualidade === 'fraca' ? '⚪ Fraca' : '';
+        const estiloAmostra = obterEstiloCorAmostra(r.arte);
+        const faixaCorHtml = estiloAmostra
+          ? `<span style="display:inline-flex;align-items:center;gap:4px;padding:1px 6px;border-radius:999px;background:rgba(15,23,42,0.75);border:1px solid ${estiloAmostra.borda};font-size:10.5px;font-weight:700;color:#f8fafc;"><span style="display:inline-flex;width:14px;height:8px;border-radius:2px;overflow:hidden;border:1px solid rgba(255,255,255,0.35);"><span style="flex:1;background:${estiloAmostra.cor1};"></span><span style="flex:1;background:${estiloAmostra.cor2};"></span></span>${estiloAmostra.label}</span>`
+          : '';
         return `
-          <div class="diario-card-reg">
+          <div class="diario-card-reg"${estiloAmostra ? ` style="border-left:4px solid ${estiloAmostra.borda};"` : ''}>
             <div class="diario-card-head">
               <div>
                 <div class="diario-card-titulo">${escaparHtml(r.especie || 'Pesca')} ${r.quantidade ? `(${escaparHtml(r.quantidade)})` : ''}</div>
@@ -806,6 +843,7 @@
               </div>
             </div>
             <div class="diario-card-detalhes">
+              ${faixaCorHtml}
               ${r.arte ? `<span>🎣 ${escaparHtml(r.arte)}</span>` : ''}
               ${r.mare ? `<span>🌊 ${escaparHtml(r.mare)}</span>` : ''}
               ${r.vento ? `<span>💨 ${escaparHtml(r.vento)}</span>` : ''}
@@ -1116,7 +1154,10 @@
             <div class="diario-chips">
               ${ARTES_RAPIDAS.map((a) => `<button type="button" class="diario-chip diario-chip-arte" data-val="${a}">${a}</button>`).join('')}
             </div>
-            <input type="text" id="diarioInpArte" placeholder="Arte ou isco..." style="margin-top:6px;">
+            <div class="diario-chips" style="margin-top:5px;">
+              ${AMOSTRAS_CORES_LULA.map((c) => `<button type="button" class="diario-chip diario-chip-arte" data-cor-amostra="1" data-val="${c.valor}" style="display:inline-flex;align-items:center;gap:5px;background:${c.fundo};border:1.5px solid ${c.borda};color:${c.texto};"><span style="display:inline-flex;width:18px;height:10px;border-radius:3px;overflow:hidden;border:1px solid rgba(255,255,255,0.45);"><span style="flex:1;background:${c.cor1};"></span><span style="flex:1;background:${c.cor2};"></span></span>${c.valor}</button>`).join('')}
+            </div>
+            <input type="text" id="diarioInpArte" placeholder="Arte, amostra ou outra cor..." style="margin-top:6px;">
           </div>
 
           <div>
