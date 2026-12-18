@@ -6,11 +6,15 @@
   const CHAVE_DIARIO = 'gps_nautico_diario_pesca_v1';
   const CHAVE_DIARIO_REMOVIDOS = 'gps_nautico_diario_removidos_v1';
   const CHAVE_PASTA_EVENTOS = 'vigilante_pasta_eventos_v1';
+  const CHAVE_CAIXA_PALHACOS = 'gps_nautico_caixa_palhacos_v1';
   const RAIO_PROXIMIDADE_M = 250;
   const COOLDOWN_PROXIMIDADE_MS = 10 * 60 * 1000; // 10 min por pesqueiro
   const INTERVALO_SYNC_SERVIDOR_MS = 15000;
 
   let registos = [];
+  let caixaPalhacos = [];
+  let palhacosIdsSelecionados = [];
+  let fotoPendenteCaixaDataUrl = '';
   let filtroTexto = '';
   let formularioAberto = false;
   let idEdicao = null;
@@ -667,6 +671,191 @@
     }
   }
 
+  // ==========================================
+  // CAIXA DE PALHAÇOS (CATÁLOGO COM FOTOS)
+  // ==========================================
+  function carregarCaixaPalhacos() {
+    try {
+      const bruto = localStorage.getItem(CHAVE_CAIXA_PALHACOS);
+      const parsed = bruto ? JSON.parse(bruto) : [];
+      caixaPalhacos = Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      caixaPalhacos = [];
+    }
+  }
+
+  function guardarCaixaPalhacos() {
+    try {
+      localStorage.setItem(CHAVE_CAIXA_PALHACOS, JSON.stringify(caixaPalhacos));
+      return true;
+    } catch (_) {
+      notificar('⚠️ Memória local cheia! Apaga alguns palhaços antigos da caixa.');
+      return false;
+    }
+  }
+
+  function comprimirImagemPalhaco(ficheiro) {
+    return new Promise((resolve, reject) => {
+      if (!ficheiro) return reject(new Error('Sem ficheiro'));
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Erro ao ler imagem'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Imagem inválida'));
+        img.onload = () => {
+          const maxLado = 320;
+          let w = img.width || maxLado;
+          let h = img.height || maxLado;
+          if (w > maxLado || h > maxLado) {
+            if (w >= h) {
+              h = Math.round((h * maxLado) / w);
+              w = maxLado;
+            } else {
+              w = Math.round((w * maxLado) / h);
+              h = maxLado;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', 0.65));
+        };
+        img.src = String(reader.result || '');
+      };
+      reader.readAsDataURL(ficheiro);
+    });
+  }
+
+  function obterCorHexPalhaco(cor) {
+    const t = String(cor || '').toLowerCase();
+    if (t.includes('verde')) return '#10b981';
+    if (t.includes('azul')) return '#2563eb';
+    if (t.includes('rosa')) return '#ec4899';
+    if (t.includes('laranja')) return '#f97316';
+    if (t.includes('amarel')) return '#eab308';
+    if (t.includes('rox')) return '#a855f7';
+    if (t.includes('fosfor')) return '#a3e635';
+    if (t.includes('vermelh')) return '#ef4444';
+    if (t.includes('branc')) return '#ffffff';
+    return '#94a3b8';
+  }
+
+  function adicionarCorNoInputPalhaco(cor) {
+    const inpPal = document.getElementById('diarioInpPalhaco');
+    if (!inpPal || !cor) return;
+    const atuais = inpPal.value
+      .split(/\s*,\s*|\s+e\s+/i)
+      .map((c) => c.trim())
+      .filter(Boolean);
+    if (!atuais.some((c) => c.toLowerCase() === cor.toLowerCase())) {
+      atuais.push(cor);
+      inpPal.value = atuais.join(', ');
+    }
+    const inpArte = document.getElementById('diarioInpArte');
+    if (inpArte && !inpArte.value.trim()) inpArte.value = 'Toneiras/Palhaços';
+    atualizarEstadoBotoesRapidos();
+  }
+
+  function renderizarListaCaixaPalhacos() {
+    const lista = document.getElementById('caixaPalhacosLista');
+    if (!lista) return;
+    if (!caixaPalhacos.length) {
+      lista.innerHTML = `<div style="font-size:11.5px;color:#94a3b8;text-align:center;padding:8px;">Ainda não tens palhaços guardados na caixa.</div>`;
+      return;
+    }
+    lista.innerHTML = caixaPalhacos
+      .map((p) => {
+        const corHex = obterCorHexPalhaco(p.cor);
+        return `
+          <div style="position:relative;background:#0f172a;border:1px solid ${corHex};border-radius:8px;padding:4px;display:flex;flex-direction:column;align-items:center;gap:3px;">
+            <img src="${p.fotoDataUrl}" alt="${escaparHtml(p.nome)}" onclick="window.DiarioPesca.abrirFotoPalhacoModal('${escaparHtml(p.id)}')" style="width:100%;height:68px;object-fit:cover;border-radius:6px;cursor:pointer;">
+            <div style="font-size:10.5px;font-weight:700;color:#f8fafc;text-align:center;line-height:1.15;word-break:break-word;">${escaparHtml(p.nome)}</div>
+            <span style="display:inline-flex;align-items:center;gap:3px;font-size:9.5px;color:#cbd5e1;"><span style="width:7px;height:7px;border-radius:50%;background:${corHex};display:inline-block;"></span>${escaparHtml(p.cor)}</span>
+            <button type="button" onclick="window.DiarioPesca.apagarPalhacoCaixa('${escaparHtml(p.id)}')" title="Apagar da caixa" style="position:absolute;top:2px;right:2px;background:rgba(15,23,42,0.82);border:1px solid #ef4444;color:#fecaca;border-radius:6px;font-size:10px;padding:1px 4px;cursor:pointer;">🗑️</button>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  function renderizarGridCaixaFormulario() {
+    const grid = document.getElementById('diarioFormCaixaGrid');
+    if (!grid) return;
+    if (!caixaPalhacos.length) {
+      grid.innerHTML = `<div style="font-size:11px;color:#94a3b8;">Sem fotos na Caixa — toca em <b>🧰 Minha Caixa de Palhaços</b> para adicionar.</div>`;
+      return;
+    }
+    grid.innerHTML = caixaPalhacos
+      .map((p) => {
+        const ativo = palhacosIdsSelecionados.includes(p.id);
+        const corHex = obterCorHexPalhaco(p.cor);
+        return `
+          <button type="button" class="diario-caixa-thumb-btn" data-id="${escaparHtml(p.id)}" style="background:${ativo ? 'rgba(251,191,36,0.18)' : '#0f172a'};border:${ativo ? '2px solid #fbbf24' : `1px solid ${corHex}`};border-radius:8px;padding:3px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;position:relative;">
+            <img src="${p.fotoDataUrl}" alt="${escaparHtml(p.nome)}" style="width:100%;height:52px;object-fit:cover;border-radius:5px;">
+            <span style="font-size:10px;font-weight:700;color:#f8fafc;line-height:1.1;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escaparHtml(p.nome)}</span>
+            ${ativo ? `<span style="position:absolute;top:2px;right:2px;background:#fbbf24;color:#0f172a;font-size:9px;font-weight:800;border-radius:999px;padding:0 4px;">✓</span>` : ''}
+          </button>
+        `;
+      })
+      .join('');
+
+    grid.querySelectorAll('.diario-caixa-thumb-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const pid = btn.dataset.id;
+        const idx = palhacosIdsSelecionados.indexOf(pid);
+        if (idx >= 0) {
+          palhacosIdsSelecionados.splice(idx, 1);
+        } else {
+          palhacosIdsSelecionados.push(pid);
+          const item = caixaPalhacos.find((x) => x.id === pid);
+          if (item?.cor) adicionarCorNoInputPalhaco(item.cor);
+        }
+        renderizarGridCaixaFormulario();
+      });
+    });
+  }
+
+  function apagarPalhacoCaixa(id) {
+    caixaPalhacos = caixaPalhacos.filter((p) => p.id !== id);
+    palhacosIdsSelecionados = palhacosIdsSelecionados.filter((pid) => pid !== id);
+    guardarCaixaPalhacos();
+    renderizarListaCaixaPalhacos();
+    renderizarGridCaixaFormulario();
+    renderizarLista();
+    notificar('🗑️ Palhaço removido da caixa.');
+  }
+
+  function abrirFotoPalhacoModal(idOuSrc, tituloOpt = '') {
+    let src = idOuSrc;
+    let titulo = tituloOpt;
+    const item = caixaPalhacos.find((p) => p.id === idOuSrc);
+    if (item) {
+      src = item.fotoDataUrl;
+      titulo = `${item.nome} (${item.cor})`;
+    }
+    if (!src) return;
+    let modal = document.getElementById('diarioModalFotoPalhaco');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'diarioModalFotoPalhaco';
+      modal.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(2,6,23,0.88);display:none;align-items:center;justify-content:center;padding:16px;';
+      modal.addEventListener('click', () => {
+        modal.style.display = 'none';
+      });
+      document.body.appendChild(modal);
+    }
+    modal.innerHTML = `
+      <div style="background:#0f172a;border:1px solid #38bdf8;border-radius:12px;padding:10px;max-width:360px;width:100%;text-align:center;">
+        <img src="${src}" alt="${escaparHtml(titulo)}" style="max-width:100%;max-height:70vh;border-radius:8px;display:block;margin:0 auto;">
+        <div style="margin-top:8px;font-size:13px;font-weight:700;color:#f8fafc;">${escaparHtml(titulo)}</div>
+        <div style="margin-top:4px;font-size:11px;color:#94a3b8;">Toca em qualquer sítio para fechar</div>
+      </div>
+    `;
+    modal.style.display = 'flex';
+  }
+
   function abrirFormularioNovo(registoExistente = null) {
     formularioAberto = true;
     idEdicao = registoExistente ? registoExistente.id : null;
@@ -694,6 +883,8 @@
     if (inpToneira) inpToneira.value = registoExistente?.toneiraBase || TONEIRA_BASE_PADRAO;
     const inpPalhaco = document.getElementById('diarioInpPalhaco');
     if (inpPalhaco) inpPalhaco.value = registoExistente?.palhacoCor || '';
+    palhacosIdsSelecionados = Array.isArray(registoExistente?.palhacoIds) ? registoExistente.palhacoIds.slice() : [];
+    renderizarGridCaixaFormulario();
     document.getElementById('diarioInpProf').value = registoExistente?.profundidade || '';
     if (!registoExistente && pos) {
       preencherProfundidadePorCoordenadas(pos.lat, pos.lon);
@@ -767,7 +958,7 @@
     const toneiraBase = document.getElementById('diarioInpToneira')?.value.trim() || '';
     const palhacoCor = document.getElementById('diarioInpPalhaco')?.value.trim() || '';
     let arte = document.getElementById('diarioInpArte').value.trim();
-    if (!arte && palhacoCor) arte = 'Toneiras/Palhaços';
+    if (!arte && (palhacoCor || palhacosIdsSelecionados.length)) arte = 'Toneiras/Palhaços';
     const mare = document.getElementById('diarioInpMare').value.trim();
     const vento = document.getElementById('diarioInpVento').value.trim();
     const estadoMar = document.getElementById('diarioInpMar').value.trim();
@@ -794,6 +985,7 @@
       arte,
       toneiraBase,
       palhacoCor,
+      palhacoIds: palhacosIdsSelecionados.slice(),
       mare,
       vento,
       estadoMar,
@@ -889,6 +1081,12 @@
         const palhacosTagsHtml = estilosCores
           .map((est) => `<span style="display:inline-flex;align-items:center;gap:4px;padding:1px 6px;border-radius:999px;background:rgba(15,23,42,0.75);border:1px solid ${est.borda};font-size:10.5px;font-weight:700;color:#f8fafc;"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${est.cor};border:1px solid rgba(255,255,255,0.45);"></span>Palhaço: ${escaparHtml(est.label)}</span>`)
           .join('');
+        const fotosCaixaUsadas = Array.isArray(r.palhacoIds)
+          ? r.palhacoIds.map((pid) => caixaPalhacos.find((p) => p.id === pid)).filter(Boolean)
+          : [];
+        const fotosCaixaHtml = fotosCaixaUsadas.length
+          ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:5px;">${fotosCaixaUsadas.map((p) => `<button type="button" onclick="window.DiarioPesca.abrirFotoPalhacoModal('${escaparHtml(p.id)}')" title="${escaparHtml(p.nome)} (${escaparHtml(p.cor)})" style="padding:2px;background:#0f172a;border:1px solid ${obterCorHexPalhaco(p.cor)};border-radius:6px;display:inline-flex;align-items:center;gap:4px;cursor:pointer;"><img src="${p.fotoDataUrl}" alt="${escaparHtml(p.nome)}" style="width:32px;height:32px;object-fit:cover;border-radius:4px;"><span style="font-size:10px;color:#e2e8f0;padding-right:4px;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escaparHtml(p.nome)}</span></button>`).join('')}</div>`
+          : '';
         const bordaCard = estilosCores[0] ? estilosCores[0].borda : (mostrarConjunto ? '#f87171' : '');
         return `
           <div class="diario-card-reg"${bordaCard ? ` style="border-left:4px solid ${bordaCard};"` : ''}>
@@ -912,6 +1110,7 @@
               ${r.profundidade ? `<span>📏 ${escaparHtml(r.profundidade)}</span>` : ''}
               ${r.tempAgua ? `<span>🌡️ ${escaparHtml(r.tempAgua)}</span>` : ''}
             </div>
+            ${fotosCaixaHtml}
             ${
               r.lembrete || r.lembreteData
                 ? `<div class="diario-card-lembrete">🔮 ${escaparHtml(r.lembrete || 'Lembrete')} ${r.lembreteData ? `<b>(${escaparHtml(r.lembreteData)})</b>` : ''}</div>`
@@ -1154,9 +1353,47 @@
         </div>
 
         <!-- Barra de Ações -->
-        <div class="diario-acoes-topo">
+        <div class="diario-acoes-topo" style="flex-wrap:wrap;">
           <button type="button" id="btnNovoRegistoDiario" class="diario-btn-primario">➕ Novo Registo</button>
+          <button type="button" id="btnAbrirCaixaPalhacos" class="diario-btn-mini" style="padding:8px 10px;border-radius:8px;font-weight:700;background:#1e293b;border:1px solid #38bdf8;color:#e0f2fe;" title="Gerir Caixa de Palhaços">🧰 Minha Caixa de Palhaços</button>
           <input type="text" id="diarioPesquisa" class="diario-input-pesquisa" placeholder="🔍 Filtrar espécie, local, lua...">
+        </div>
+
+        <!-- Caixa de Palhaços (Catálogo Pessoal com Fotos) -->
+        <div id="diarioCaixaPalhacosBox" class="diario-form" style="display:none;border-color:#38bdf8;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <b style="font-size:12.5px;color:#e0f2fe;">🧰 Minha Caixa de Palhaços</b>
+            <button type="button" id="btnFecharCaixaPalhacos" class="diario-btn-mini">✖</button>
+          </div>
+          <div class="diario-form-grid2">
+            <div>
+              <label>Foto (câmara ou galeria)</label>
+              <input type="file" id="caixaInpFoto" accept="image/*" style="font-size:11px;color:#cbd5e1;">
+            </div>
+            <div style="display:flex;align-items:center;justify-content:center;">
+              <img id="caixaPreviewFoto" src="" alt="Pré-visualização" style="display:none;width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid #38bdf8;">
+            </div>
+          </div>
+          <div class="diario-form-grid2">
+            <div>
+              <label>Nome curto</label>
+              <input type="text" id="caixaInpNome" placeholder="Ex: Verde barriga branca">
+            </div>
+            <div>
+              <label>Cor principal</label>
+              <select id="caixaInpCor">
+                <option value="Verde">Verde</option>
+                <option value="Azul">Azul</option>
+                <option value="Rosa">Rosa</option>
+                <option value="Laranja">Laranja</option>
+                <option value="Amarelo">Amarelo</option>
+                <option value="Outra">Outra</option>
+              </select>
+            </div>
+          </div>
+          <input type="text" id="caixaInpCorOutra" placeholder="Escreve a outra cor (ex: Roxo, Branco)..." style="display:none;">
+          <button type="button" id="btnAdicionarPalhacoCaixa" class="diario-btn-guardar">➕ Guardar na Caixa</button>
+          <div id="caixaPalhacosLista" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:4px;"></div>
         </div>
 
         <!-- Formulário Novo Registo (Recolhido por defeito) -->
@@ -1233,6 +1470,10 @@
                 ${PALHACOS_CORES_RAPIDAS.map((c) => `<button type="button" class="diario-chip diario-chip-palhaco" data-val="${c.valor}" style="display:inline-flex;align-items:center;gap:5px;background:${c.fundo};border:1.5px solid ${c.borda};color:${c.texto};"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${c.cor};border:1px solid rgba(255,255,255,0.5);"></span>${c.valor}</button>`).join('')}
               </div>
               <input type="text" id="diarioInpPalhaco" placeholder="Outras cores separadas por vírgula (ex: Roxo, Branco, Fosforescente)...">
+              <div style="margin-top:6px;">
+                <div style="font-size:11px;color:#cbd5e1;margin-bottom:4px;">Da minha Caixa de Palhaços (toca para selecionar):</div>
+                <div id="diarioFormCaixaGrid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;"></div>
+              </div>
             </div>
           </div>
 
@@ -1334,6 +1575,78 @@
         window.AgentePescaUI.alternarPainel(true);
       }
     });
+    document.getElementById('btnAbrirCaixaPalhacos')?.addEventListener('click', () => {
+      const box = document.getElementById('diarioCaixaPalhacosBox');
+      if (!box) return;
+      const abrir = box.style.display === 'none';
+      box.style.display = abrir ? 'flex' : 'none';
+      if (abrir) renderizarListaCaixaPalhacos();
+    });
+    document.getElementById('btnFecharCaixaPalhacos')?.addEventListener('click', () => {
+      const box = document.getElementById('diarioCaixaPalhacosBox');
+      if (box) box.style.display = 'none';
+    });
+    document.getElementById('caixaInpCor')?.addEventListener('change', (e) => {
+      const outra = document.getElementById('caixaInpCorOutra');
+      if (outra) outra.style.display = e.target.value === 'Outra' ? 'block' : 'none';
+    });
+    document.getElementById('caixaInpFoto')?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      const prev = document.getElementById('caixaPreviewFoto');
+      if (!file) {
+        fotoPendenteCaixaDataUrl = '';
+        if (prev) prev.style.display = 'none';
+        return;
+      }
+      try {
+        fotoPendenteCaixaDataUrl = await comprimirImagemPalhaco(file);
+        if (prev) {
+          prev.src = fotoPendenteCaixaDataUrl;
+          prev.style.display = 'block';
+        }
+      } catch (_) {
+        fotoPendenteCaixaDataUrl = '';
+        notificar('⚠️ Não foi possível processar a imagem.');
+      }
+    });
+    document.getElementById('btnAdicionarPalhacoCaixa')?.addEventListener('click', () => {
+      const nome = document.getElementById('caixaInpNome')?.value.trim() || '';
+      const corSel = document.getElementById('caixaInpCor')?.value || 'Verde';
+      const corOutra = document.getElementById('caixaInpCorOutra')?.value.trim() || '';
+      const cor = corSel === 'Outra' ? (corOutra || 'Outra') : corSel;
+      if (!fotoPendenteCaixaDataUrl) {
+        notificar('📸 Escolhe ou tira uma foto do palhaço primeiro.');
+        return;
+      }
+      if (!nome) {
+        notificar('✏️ Escreve um nome curto para este palhaço.');
+        return;
+      }
+      const novo = {
+        id: `pal_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        nome,
+        cor,
+        fotoDataUrl: fotoPendenteCaixaDataUrl
+      };
+      caixaPalhacos.unshift(novo);
+      if (guardarCaixaPalhacos()) {
+        fotoPendenteCaixaDataUrl = '';
+        const inpFoto = document.getElementById('caixaInpFoto');
+        if (inpFoto) inpFoto.value = '';
+        const prev = document.getElementById('caixaPreviewFoto');
+        if (prev) prev.style.display = 'none';
+        const inpNome = document.getElementById('caixaInpNome');
+        if (inpNome) inpNome.value = '';
+        const inpOutra = document.getElementById('caixaInpCorOutra');
+        if (inpOutra) inpOutra.value = '';
+        renderizarListaCaixaPalhacos();
+        renderizarGridCaixaFormulario();
+        notificar(`🧰 "${nome}" guardado na Caixa de Palhaços!`);
+      } else {
+        caixaPalhacos.shift();
+      }
+    });
+
     document.getElementById('btnNovoRegistoDiario').addEventListener('click', () => {
       if (formularioAberto && !idEdicao) fecharFormulario();
       else abrirFormularioNovo(null);
@@ -1563,6 +1876,7 @@
 
   function inicializar() {
     carregarRegistos();
+    carregarCaixaPalhacos();
     construirPainelHtml();
     renderizarTudo();
     ligarHookMapaWaypoints();
@@ -1597,6 +1911,8 @@
     focarRegisto,
     editarRegisto,
     apagarRegisto,
+    apagarPalhacoCaixa,
+    abrirFotoPalhacoModal,
     exportarJson,
     exportarCsv,
     enviarDiarioManual,
