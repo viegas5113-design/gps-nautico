@@ -84,7 +84,10 @@
 
     const linhasRegistos = (ctx.ultimosRegistos || []).map((r, i) => {
       const lembrete = r.lembrete ? ` | Lembrete: ${r.lembrete}${r.lembreteData ? ` (${r.lembreteData})` : ''}` : '';
-      return `${i + 1}. [${r.data} ${r.hora || ''}] ${r.pesqueiro} | ${r.faseLua || '-'} | ${r.especie} (${r.quantidade || '-'}) | Arte: ${r.arte || '-'} | Maré: ${r.mare || '-'} | Mar: ${r.estadoMar || '-'} ${r.vento || ''}${lembrete}`;
+      const aguaTxt = r.corAgua ? ` | Água: ${r.corAgua}` : '';
+      const alturaTxt = r.alturaPesca ? ` | Altura: ${r.alturaPesca}` : '';
+      const palhacoTxt = r.palhacoCor ? ` | Palhaço(s): ${r.palhacoCor}${r.toneiraBase ? ` (Toneira: ${r.toneiraBase})` : ''}` : '';
+      return `${i + 1}. [${r.data} ${r.hora || ''}] ${r.pesqueiro} | ${r.faseLua || '-'} | ${r.especie} (${r.quantidade || '-'}) | Arte: ${r.arte || '-'}${palhacoTxt} | Maré: ${r.mare || '-'}${aguaTxt}${alturaTxt} | Mar: ${r.estadoMar || '-'} ${r.vento || ''}${lembrete}`;
     });
 
     const meteoLinha = ctx.meteorologia?.disponivel
@@ -266,6 +269,10 @@
       const porPalhaco = {};
       const porCorMare = {};
       const porCorLua = {};
+      const porCorAgua = {};
+      const porCorAguaPalhaco = {};
+      const porCorAguaLua = {};
+      const porCorAguaMare = {};
 
       const acumularGrupo = (mapa, chave, peso, extra = {}) => {
         if (!mapa[chave]) {
@@ -339,9 +346,25 @@
           acumularGrupo(porMes, anoMes, peso, { nome: formatarMesEpoca(anoMes) });
         }
         const coresPal = extrairCoresPalhaco(r);
+        const corAgua = String(r.corAgua || '').trim();
+        if (corAgua) {
+          acumularGrupo(porCorAgua, corAgua, peso, { nome: corAgua });
+          if (r.faseLua) {
+            if (!porCorAguaLua[corAgua]) porCorAguaLua[corAgua] = {};
+            acumularGrupo(porCorAguaLua[corAgua], r.faseLua.trim(), peso, { nome: r.faseLua.trim() });
+          }
+          if (r.mare) {
+            if (!porCorAguaMare[corAgua]) porCorAguaMare[corAgua] = {};
+            acumularGrupo(porCorAguaMare[corAgua], r.mare.trim(), peso, { nome: r.mare.trim() });
+          }
+        }
         coresPal.forEach((pal) => {
           const toneiraUsada = (r.toneiraBase || '').trim() || (pal.temCor ? 'Branca e Vermelha' : '');
           acumularGrupo(porPalhaco, pal.chave, peso, { nome: pal.nome, toneira: toneiraUsada });
+          if (pal.temCor && corAgua) {
+            if (!porCorAguaPalhaco[corAgua]) porCorAguaPalhaco[corAgua] = {};
+            acumularGrupo(porCorAguaPalhaco[corAgua], pal.chave, peso, { nome: pal.nome });
+          }
           if (pal.temCor && r.mare) {
             const mKey = r.mare.trim().toLowerCase();
             if (!porCorMare[mKey]) porCorMare[mKey] = {};
@@ -514,6 +537,24 @@
         ? `**${melhorMareEntry.g.nome}** na **${melhorMareEntry.mare}**${melhorLuaDaCor ? ` / **${melhorLuaDaCor.fase}**` : ''}${melhorMareEntry.g.comPeso > 0 ? ` (${formatarKg(melhorMareEntry.g.totalKg / melhorMareEntry.g.comPeso)}/saída)` : ''}`
         : 'Sem dados suficientes com cor + maré';
 
+      const linhasCorAgua = Object.values(porCorAgua)
+        .sort((a, b) => ((b.comPeso ? b.totalKg / b.comPeso : -1) - (a.comPeso ? a.totalKg / a.comPeso : -1)) || (b.saidas - a.saidas))
+        .map((ag) => {
+          const pesoInfo = ag.comPeso > 0
+            ? `média ${formatarKg(ag.totalKg / ag.comPeso)}/saída (${ag.saidas}x)`
+            : `${ag.saidas}x (sem kg)`;
+          const melPal = melhorPorMapa(porCorAguaPalhaco[ag.nome]);
+          const melLua = melhorPorMapa(porCorAguaLua[ag.nome]);
+          const melMare = melhorPorMapa(porCorAguaMare[ag.nome]);
+          const extras = [
+            melPal ? `Palhaço: **${melPal.nome}**` : '',
+            melLua ? `Lua: ${melLua.nome}` : '',
+            melMare ? `Maré: ${melMare.nome}` : ''
+          ].filter(Boolean).join(' · ');
+          return `• **${ag.nome}:** ${pesoInfo}${extras ? ` — ${extras}` : ''}`;
+        })
+        .join('\n');
+
       return (
         `📊 **Análise Offline do Diário** (${candidatos.length} registos${especiePedida ? ` de ${especiePedida}` : ''})\n\n` +
         `**1. Totais & Recorde:**\n` +
@@ -531,7 +572,8 @@
         `**5. Palhaço(s) / Montagem (Conjunto Lula):**\n${linhasPalhacos || '• Sem dados'}\n` +
         `• **Por Maré (melhor cor):** ${resumoCorMare}\n` +
         `• **Por Fase da Lua (melhor cor):** ${resumoCorLua}\n` +
-        `🏆 **Melhor combinação:** ${melhorCombTxt}`
+        `🏆 **Melhor combinação:** ${melhorCombTxt}\n\n` +
+        `**6. Cor da Água × Palhaços, Lua & Maré:**\n${linhasCorAgua || '• Sem registos com Cor da água preenchida ainda.'}`
       );
     }
 

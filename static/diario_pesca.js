@@ -66,6 +66,8 @@
   ];
   const MARES_RAPIDAS = ['Enchente', 'Vazante', 'Estofo'];
   const ESTADOS_MAR = ['Chão', 'Marezia', 'Picado', 'Vaga'];
+  const CORES_AGUA = ['Limpa / Transparente', 'Esverdeada', 'Turva / Mexida', 'Barrenta', 'Escura / Noite'];
+  const ALTURAS_PESCA = ['Fundo', 'Meia-água', 'Superfície'];
 
   function escaparHtml(str) {
     return String(str || '')
@@ -943,6 +945,10 @@
     palhacosIdsSelecionados = Array.isArray(registoExistente?.palhacoIds) ? registoExistente.palhacoIds.slice() : [];
     renderizarGridCaixaFormulario();
     document.getElementById('diarioInpProf').value = registoExistente?.profundidade || '';
+    const inpCorAgua = document.getElementById('diarioInpCorAgua');
+    if (inpCorAgua) inpCorAgua.value = registoExistente?.corAgua || '';
+    const inpAltPesca = document.getElementById('diarioInpAlturaPesca');
+    if (inpAltPesca) inpAltPesca.value = registoExistente?.alturaPesca || '';
     if (!registoExistente && pos) {
       preencherProfundidadePorCoordenadas(pos.lat, pos.lon);
     }
@@ -1023,6 +1029,8 @@
     const pressao = document.getElementById('diarioInpPressao').value.trim();
     const profundidade = document.getElementById('diarioInpProf').value.trim();
     const tempAgua = document.getElementById('diarioInpTempAgua').value.trim();
+    const corAgua = document.getElementById('diarioInpCorAgua')?.value.trim() || '';
+    const alturaPesca = document.getElementById('diarioInpAlturaPesca')?.value.trim() || '';
     const qualidade = document.getElementById('diarioInpQualidade').value || 'normal';
     const lembrete = document.getElementById('diarioInpLembrete').value.trim();
     const lembreteData = document.getElementById('diarioInpLembreteData').value || '';
@@ -1050,6 +1058,8 @@
       pressao,
       profundidade,
       tempAgua,
+      corAgua,
+      alturaPesca,
       qualidade,
       lembrete,
       lembreteData,
@@ -1089,7 +1099,7 @@
     const termo = filtroTexto.trim().toLowerCase();
     const filtrados = termo
       ? registos.filter((r) =>
-          `${r.pesqueiro} ${r.especie} ${r.arte} ${r.toneiraBase || ''} ${r.palhacoCor || ''} ${r.lembrete} ${r.faseLua} ${r.mare} ${r.data}`
+          `${r.pesqueiro} ${r.especie} ${r.arte} ${r.toneiraBase || ''} ${r.palhacoCor || ''} ${r.corAgua || ''} ${r.alturaPesca || ''} ${r.lembrete} ${r.faseLua} ${r.mare} ${r.data}`
             .toLowerCase()
             .includes(termo)
         )
@@ -1153,17 +1163,18 @@
                 <div class="diario-card-sub">📍 ${escaparHtml(r.pesqueiro)} · ${escaparHtml(r.data)} ${escaparHtml(r.hora || '')}</div>
               </div>
               <div class="diario-card-badges">
-                <span>${escaparHtml(r.faseLuaEmoji || '🌙')} ${escaparHtml(r.faseLua || '')}</span>
+                <span style="background:rgba(251,191,36,0.16);border:1px solid #f59e0b;color:#fef3c7;padding:2px 6px;border-radius:999px;font-weight:700;">${escaparHtml(r.faseLuaEmoji || '🌙')} ${escaparHtml(r.faseLua || '')}</span>
                 ${badgeQual ? `<span class="diario-badge-qual">${badgeQual}</span>` : ''}
               </div>
             </div>
             <div class="diario-card-detalhes">
               ${toneiraTagHtml}
               ${palhacosTagsHtml}
+              ${r.corAgua ? `<span style="background:rgba(14,165,233,0.22);border:1px solid #38bdf8;color:#e0f2fe;padding:1px 6px;border-radius:999px;font-weight:700;">💧 ${escaparHtml(r.corAgua)}</span>` : ''}
+              ${r.mare ? `<span style="background:rgba(6,182,212,0.2);border:1px solid #22d3ee;color:#cffafe;padding:1px 6px;border-radius:999px;font-weight:700;">🌊 ${escaparHtml(r.mare)}</span>` : ''}
+              ${r.vento || r.estadoMar || r.alturaVaga ? `<span style="background:rgba(100,116,139,0.28);border:1px solid #94a3b8;color:#f1f5f9;padding:1px 6px;border-radius:999px;font-weight:600;">💨 ${escaparHtml([r.vento, r.estadoMar, r.alturaVaga].filter(Boolean).join(' · '))}</span>` : ''}
+              ${r.alturaPesca ? `<span style="background:rgba(168,85,247,0.2);border:1px solid #c084fc;color:#f3e8ff;padding:1px 6px;border-radius:999px;font-weight:600;">🎯 ${escaparHtml(r.alturaPesca)}</span>` : ''}
               ${r.arte ? `<span>🎣 ${escaparHtml(r.arte)}</span>` : ''}
-              ${r.mare ? `<span>🌊 ${escaparHtml(r.mare)}</span>` : ''}
-              ${r.vento ? `<span>💨 ${escaparHtml(r.vento)}</span>` : ''}
-              ${r.estadoMar ? `<span>⛵ ${escaparHtml(r.estadoMar)}</span>` : ''}
               ${r.profundidade ? `<span>📏 ${escaparHtml(r.profundidade)}</span>` : ''}
               ${r.tempAgua ? `<span>🌡️ ${escaparHtml(r.tempAgua)}</span>` : ''}
             </div>
@@ -1740,6 +1751,23 @@
             </div>
           </div>
 
+          <div class="diario-form-grid2">
+            <div>
+              <label>💧 Cor da Água</label>
+              <select id="diarioInpCorAgua">
+                <option value="">Não registada</option>
+                ${CORES_AGUA.map((c) => `<option value="${c}">${c}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label>🎯 Profundidade / Altura</label>
+              <input type="text" id="diarioInpAlturaPesca" list="diarioListaAlturasPesca" placeholder="Ex: Fundo, Meia-água, Superfície">
+              <datalist id="diarioListaAlturasPesca">
+                ${ALTURAS_PESCA.map((a) => `<option value="${a}">`).join('')}
+              </datalist>
+            </div>
+          </div>
+
           <div class="diario-lembrete-box">
             <label>🔮 Lembrete / Memória Futura</label>
             <input type="text" id="diarioInpLembrete" placeholder="Ex: Voltar na próxima lua cheia, testar ao lusco-fusco">
@@ -1764,7 +1792,7 @@
         <button type="button" id="btnExportarDiarioJson">💾 Exportar (JSON)</button>
         <button type="button" id="btnExportarDiarioCsv">📊 Excel (CSV)</button>
         <button type="button" id="btnImportarDiarioJson">📂 Importar</button>
-        <input type="file" id="inpImportarDiarioJson" accept=".json" style="display:none;">
+        <input type="file" id="inpImportarDiarioJson" accept=".json,application/json" style="position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;">
       </div>
       <div class="diario-footer-pc">
         <button type="button" id="btnEnviarDiarioManual" class="btn-pc-save">📤 Enviar Diário</button>
@@ -2004,14 +2032,14 @@
       });
     });
 
-    document.getElementById('btnExportarDiarioJson').addEventListener('click', exportarJson);
+    document.getElementById('btnExportarDiarioJson').addEventListener('click', exportarTudoDiarioECaixa);
     document.getElementById('btnExportarDiarioCsv').addEventListener('click', exportarCsv);
     document.getElementById('btnImportarDiarioJson').addEventListener('click', () => {
       document.getElementById('inpImportarDiarioJson').click();
     });
     document.getElementById('inpImportarDiarioJson').addEventListener('change', (e) => {
       const file = e.target.files?.[0];
-      if (file) importarJson(file);
+      if (file) importarTudoDiarioECaixa(file);
       e.target.value = '';
     });
     document.getElementById('btnBackupDiarioPc').addEventListener('click', () => {
@@ -2093,11 +2121,16 @@
         especie: r.especie,
         quantidade: r.quantidade,
         arte: r.arte,
+        toneiraBase: r.toneiraBase || '',
+        palhacoCor: r.palhacoCor || '',
         mare: r.mare,
         vento: r.vento,
         estadoMar: r.estadoMar,
+        alturaVaga: r.alturaVaga || '',
         profundidade: r.profundidade,
         tempAgua: r.tempAgua,
+        corAgua: r.corAgua || '',
+        alturaPesca: r.alturaPesca || '',
         qualidade: r.qualidade,
         lembrete: r.lembrete,
         lembreteData: r.lembreteData
